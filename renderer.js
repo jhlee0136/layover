@@ -16,7 +16,7 @@ uniform sampler2D uSrc;
 uniform sampler3D uLut;
 uniform vec4 uCrop;      // x, y, w, h (0..1)
 uniform float uMirror, uStrength, uGrain, uVignette, uExposure, uSeed;
-uniform float uDr, uColor, uSharp, uNoise, uClarity, uChrome, uGlow, uLod;
+uniform float uDr, uColor, uSharp, uNoise, uClarity, uChrome, uSoft, uLod;
 uniform vec3 uWb;
 uniform vec2 uSize;
 in vec2 p;
@@ -56,6 +56,16 @@ void main() {
     c = mix(c, sum / total, min(1.0, uNoise * 2.0));
   }
 
+  // 흐림: 가까운 색과 섞어 잔결을 뭉갠다.
+  if (uSoft > 0.0) {
+    vec3 m = c;
+    for (int i = 0; i < 12; i++) {
+      float a = float(i) * 2.39996;
+      m += texture(uSrc, uv + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 12.0) * 4.6 * unit).rgb;
+    }
+    c = mix(c, m / 13.0, uSoft);
+  }
+
   // 샤프니스: 가는 윤곽
   if (uSharp != 0.0) {
     vec3 m = vec3(0.0);
@@ -79,20 +89,6 @@ void main() {
     c += d * uClarity * 0.7 * (0.3 + 0.7 * 4.0 * l * (1.0 - l));
   }
   c = clamp(c, 0.0, 1.0);
-
-  // 빛 번짐: 넓게 흐린 빛을 겹친다. 밝은 곳이 주변으로 퍼지고 잔결은 부드러워지며 윤곽은 남는다.
-  if (uGlow > 0.0) {
-    vec3 sum = vec3(0.0);
-    float total = 0.0;
-    for (int i = 0; i < 32; i++) {
-      float t = (float(i) + 0.5) / 32.0, a = float(i) * 2.39996, w = exp(-2.5 * t);
-      vec3 b = textureLod(uSrc, uv + vec2(cos(a), sin(a)) * sqrt(t) * 62.0 * unit, uLod).rgb;
-      sum += b * b * w; total += w;
-    }
-    vec3 b = sum / total;
-    c = mix(c, sqrt(b), 0.22 * uGlow);
-    c = 1.0 - (1.0 - c) * (1.0 - b * 0.42 * uGlow);
-  }
 
   // 화이트 밸런스 이동과 밝기 (선형광에서 계산)
   if (uExposure != 0.0 || uWb != vec3(1.0)) {
@@ -133,7 +129,7 @@ void main() {
   color = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
-const FLOATS = ['strength', 'grain', 'vignette', 'exposure', 'dr', 'color', 'sharp', 'noise', 'clarity', 'chrome', 'glow', 'seed'];
+const FLOATS = ['strength', 'grain', 'vignette', 'exposure', 'dr', 'color', 'sharp', 'noise', 'clarity', 'chrome', 'soft', 'seed'];
 const uniformName = (k) => `u${k[0].toUpperCase()}${k.slice(1)}`;
 
 export class Renderer {
@@ -216,7 +212,7 @@ export class Renderer {
     gl.uniform3f(u.uWb, ...wb);
     // 선명도 표본 간격(1/1800 x 14)과 비슷한 크기의 밉맵 단계
     gl.uniform1f(u.uLod, Math.max(0, Math.log2((Math.max(this.srcSize[0] * crop[2], this.srcSize[1] * crop[3]) / 1800) * 14)));
-    const values = { strength, ...rest, glow: (film.glow ?? 0) * strength };
+    const values = { strength, ...rest, soft: (film.soft ?? 0) * strength };
     for (const k of FLOATS) gl.uniform1f(u[uniformName(k)], values[k] ?? 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

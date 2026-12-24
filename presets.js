@@ -123,6 +123,10 @@ const VERSION = 2; // 저장 방식이 바뀌면 올린다
 export function loadSettings() {
   const s = cleanSettings(read('film.settings')), saved = read('film.looks');
   if (saved && typeof saved === 'object') looks = saved;
+  // 샌프란시스코가 제주라는 이름으로 처음 나왔을 때의 옵션을 손대지 않고 쓰던 폰은 새 옵션으로 바꾼다.
+  const oldJeju = { ...DEFAULTS, sharp: -1 };
+  if (looks.jeju && sameLook(cleanSettings(looks.jeju), oldJeju)) delete looks.jeju;
+  if (s.film === 'jeju' && sameLook(s, oldJeju)) Object.assign(s, startOf('jeju'));
   if (looks.v === VERSION) return s;
   if (!saved) {
     // 모든 필터가 옵션을 함께 쓰던 때의 상태를 옮긴다. 다른 필터의 프리셋에서 묻어온 옵션은 처음 값으로 돌린다.
