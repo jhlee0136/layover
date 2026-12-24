@@ -4,7 +4,7 @@ import { drawStamp } from './stamp.js';
 import { drawRoll, BOARD_FONT } from './roll.js';
 import { onLanding, showLanding } from './landing.js';
 import { Spring, project, rubber } from './motion.js';
-import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, startOf, MOVIES } from './presets.js';
+import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, startOf, firstLook, sameLook, MOVIES } from './presets.js';
 
 const $ = (id) => document.getElementById(id);
 $('font').media = 'all';
@@ -360,6 +360,7 @@ function refresh() {
   const r = mode === 'edit' ? editRatio : s.ratio;
   setButton('ratio', 'ratio', `비율 ${r === 'full' ? '원본' : r}`);
   $('stamp').setAttribute('aria-pressed', s.stamp);
+  $('reset').hidden = sameLook(s, firstLook(s.film));
   setButton('timer', 'clock', s.timer ? `${s.timer}초` : '');
   $('timer').setAttribute('aria-label', s.timer ? `타이머 ${s.timer}초` : '타이머 끔');
   $('timer').classList.toggle('on', s.timer > 0);
@@ -380,6 +381,17 @@ $('slider').oninput = (e) => {
   const v = Number(e.target.value);
   if (v === CONTROLS[tab].def && v !== s[tab]) navigator.vibrate?.(6); // 기본값에 걸리는 느낌
   s[tab] = v; changed();
+};
+// 이 도시의 처음 색감으로. 비율·날짜 스탬프는 그대로 두고, 잘못 눌렀으면 되돌릴 수 있다.
+$('reset').onclick = () => {
+  const film = s.film, before = { ...s }, first = firstLook(film);
+  Object.assign(s, first); changed();
+  $('optClose').focus({ preventScroll: true }); // 누른 버튼은 사라진다
+  toast(`${FILMS.find((f) => f.id === film).name}의 처음 설정으로 되돌렸어요`, '실행 취소', () => {
+    if (s.film !== film) switchFilm(s, film);
+    for (const k of Object.keys(first)) s[k] = before[k];
+    changed();
+  });
 };
 $('ratio').onclick = () => {
   const list = mode === 'edit' ? ['full', ...Object.keys(RATIOS)] : Object.keys(RATIOS);

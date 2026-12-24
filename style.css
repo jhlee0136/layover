@@ -133,6 +133,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--b
 .choices button { position: relative; flex: 1; min-height: 44px; padding: 0 6px; border-radius: 9px; color: var(--text-2); font-size: 0.875rem; }
 .choices button[aria-pressed="true"] { color: var(--text); font-weight: 500; }
 .opts { display: flex; align-items: center; gap: 8px; padding: 0 calc(var(--gut) - 12px) 0 calc(var(--gut) - 10px); }
+@media (max-width: 350px) { .opts { gap: 0; } .opts .tool { gap: 4px; padding: 0 5px; font-size: .8125rem; } .opts .tool svg { width: 18px; height: 18px; } }
 #optClose { margin-left: auto; }
 
 /* 아래쪽 메뉴: 배경 없이 아이콘과 촬영 버튼만 */

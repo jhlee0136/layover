@@ -28,7 +28,7 @@ export const MOVIES = new Set(['패스트 라이브즈', '로마의 휴일', '�
 // 필터를 처음 고를 때의 옵션
 const lookOf = (s) => Object.fromEntries(Object.keys(CONTROLS).map((k) => [k, s[k]]));
 export const startOf = (id) => ({ ...lookOf(DEFAULTS), ...FILMS.find((f) => f.id === id).look });
-const sameLook = (a, b) => Object.keys(CONTROLS).every((k) => a[k] === b[k]);
+export const sameLook = (a, b) => Object.keys(CONTROLS).every((k) => a[k] === b[k]);
 const movie = (name, film) => ({ name, settings: { ...DEFAULTS, film, ...startOf(film) } });
 const PAST_LIVES = movie('패스트 라이브즈', 'seoul'), ROMAN_HOLIDAY = movie('로마의 휴일', 'berlin');
 const FIRST = [
@@ -93,6 +93,8 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retu
 // 필터마다 자기 옵션을 기억한다. 비율·타이머·날짜 스탬프는 색감이 아니므로 어느 필터에서나 함께 쓴다.
 // ‘원본’은 손대지 않은 사진이라 기억하지 않는다. 고를 때마다 옵션과 스탬프를 끄고, 나올 때 스탬프를 되살린다.
 const PLAIN = { ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.def])), grain: 'off', stamp: false };
+/** 이 필터의 처음 옵션. ‘원본’은 모두 끈 상태. */
+export const firstLook = (id) => (id === 'none' ? lookOf(PLAIN) : startOf(id));
 let looks = {}; // { 필터 id: 옵션, stamp }
 function keepLook(s) {
   if (s.film === 'none') return;
