@@ -786,6 +786,33 @@ requestAnimationFrame(tick);
   } catch { /* 권한 조회를 지원하지 않는 브라우저 */ }
   startCamera();
 })();
+// ---------- 홈 화면 추가 안내 ----------
+// 이미 설치해 연 경우와 한 번 닫은 뒤에는 보여 주지 않는다.
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let installEvent = null;
+const hideInstall = () => {
+  $('install').hidden = true;
+  try { localStorage.setItem('film.installHint', '1'); } catch { /* 저장소가 막히면 다음에 다시 보인다 */ }
+};
+function showInstall(text) {
+  try { if (localStorage.getItem('film.installHint')) return; } catch { /* 그냥 보여 준다 */ }
+  if (installed) return;
+  const where = isIOS || /Android/.test(navigator.userAgent) ? '홈 화면' : '바탕화면';
+  $('install').querySelector('b').textContent = `${where}에 추가하면 앱처럼 쓸 수 있어요`;
+  $('install').querySelector('span').textContent = text;
+  $('installAdd').hidden = !installEvent;
+  $('install').hidden = false;
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  showInstall('아이콘을 눌러 바로 열어요');
+});
+window.addEventListener('appinstalled', hideInstall);
+$('installAdd').onclick = () => { installEvent?.prompt(); hideInstall(); };
+$('installClose').onclick = hideInstall;
+if (isIOS) showInstall('공유 버튼을 누르고 ‘홈 화면에 추가’를 고르세요'); // iPhone은 버튼으로 설치할 수 없다
+
 if ('serviceWorker' in navigator && window.isSecureContext) {
   // 처음 연 날에도 폰트가 보관되도록, 준비가 끝나면 이미 쓴 폰트 조각을 한 번 더 거쳐 가게 한다.
   if (!navigator.serviceWorker.controller) {

@@ -89,6 +89,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .notice h2 { margin: 0 0 8px; font-weight: 500; font-size: 1.125rem; }
 .notice p { margin: 0 0 20px; font-size: 0.8125rem; letter-spacing: -.02em; line-height: 1.55; color: var(--text-2); white-space: pre-line; word-break: keep-all; text-wrap: balance; }
 
+/* 홈 화면 추가 안내 */
+.install { position: absolute; z-index: 2; left: var(--gut); right: var(--gut); bottom: 8px; display: flex; align-items: center; gap: 4px; max-width: 420px; margin: 0 auto; padding: 8px 4px 8px 16px; border-radius: 16px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.install p { flex: 1; min-width: 0; margin: 0; word-break: keep-all; }
+.install b { display: block; font-size: 0.875rem; font-weight: 500; }
+.install span { display: block; color: var(--text-2); font-size: 0.8125rem; }
+.install .solid { min-height: 44px; padding: 0 16px; font-size: 0.875rem; }
+body:has(#options:not([hidden])) .install { display: none; }
+
 /* 옵션: 필요할 때만 펼친다 */
 .options { width: 100%; max-width: var(--wide); min-width: 0; margin: 0 auto; padding: 4px 0 2px; background: var(--bg); }
 .options.leaving { position: fixed; pointer-events: none; }
