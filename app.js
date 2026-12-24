@@ -3,7 +3,7 @@ import { Renderer } from './renderer.js';
 import { drawStamp } from './stamp.js';
 import { drawRoll, BOARD_FONT } from './roll.js';
 import { Spring, project, rubber } from './motion.js';
-import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, MOVIES } from './presets.js';
+import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, startOf, MOVIES } from './presets.js';
 
 const $ = (id) => document.getElementById(id);
 $('font').media = 'all';
@@ -190,7 +190,8 @@ function drawThumbs() {
   thumbSrc.getContext('2d').drawImage(el, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, TW, TH);
   lab.upload(thumbSrc, TW, TH);
   for (const f of FILMS) {
-    lab.draw({ film: f, width: TW, height: TH, mirror });
+    // 도시에 딸린 옵션까지 입힌다. 작은 그림에서는 입자가 얼룩처럼 보여 뺀다.
+    lab.draw({ film: f, ...(f.look && toLook({ film: f.id, ...startOf(f.id), grain: 'off' })), width: TW, height: TH, mirror });
     chips.get(f.id).querySelector('canvas').getContext('2d').drawImage(lab.canvas, 0, 0);
   }
 }

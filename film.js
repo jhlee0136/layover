@@ -3,6 +3,7 @@
 // name은 색감에서 떠올린 도시 이름, slug는 저장 파일 이름에 쓴다.
 // code는 목록의 전광판에 적는 공항 코드(교토는 공항이 없어 가까운 간사이 KIX), color는 그 바탕색.
 // sign은 필터를 골랐을 때 전광판에 뜨는 이름(없으면 slug).
+// look은 그 필터를 처음 고를 때의 옵션(없으면 기본값).
 // id는 저장된 프리셋과 이어져 있으므로 바꾸지 않는다.
 // 값은 실제 필름의 인상을 참고해 눈으로 맞춘 것이며 제조사 공식 데이터가 아니다.
 
@@ -34,11 +35,12 @@ export const FILMS = [
   },
   {
     id: 'seoul', name: '서울', slug: 'seoul', code: 'ICN', color: '#5b83b0',
-    desc: '깨끗하고 표준적인 발색',
-    wb: [0.992, 1.0, 1.015], sat: 1.08,
-    hue: { green: [2, 1.03, -0.01], cyan: [2, 1.05, -0.01], blue: [2, 1.07, -0.015] },
-    curve: [[0, 0.004], [0.25, 0.225], [0.5, 0.505], [0.75, 0.79], [1, 0.997]],
-    shadow: [0, 0, 0.004], high: [0, 0, 0],
+    desc: '푸른 그림자, 따뜻한 피부톤',
+    look: { dr: '200', clarity: 1 },
+    wb: [0.965, 1.0, 1.045], sat: 0.92,
+    hue: { red: [4, 0.95, 0.005], orange: [2, 1.06, 0.015], yellow: [-4, 0.9, 0], green: [8, 0.7, -0.015], cyan: [6, 0.86, -0.02], blue: [-6, 0.88, -0.015] },
+    curve: [[0, 0.02], [0.25, 0.225], [0.5, 0.5], [0.75, 0.775], [1, 0.97]],
+    shadow: [-0.024, -0.002, 0.05], high: [0.008, 0.002, -0.004],
   },
   {
     id: 'tokyo', name: '도쿄', slug: 'tokyo', code: 'HND', color: '#b5604d',
@@ -89,12 +91,31 @@ export const FILMS = [
     shadow: [-0.006, 0.003, 0.007], high: [0.004, 0.003, -0.005],
   },
   {
-    id: 'berlin', name: '베를린', slug: 'berlin', code: 'BER', color: '#5a5a58',
-    desc: '결이 고운 흑백', mono: [0.3, 0.56, 0.14],
-    curve: [[0, 0.008], [0.25, 0.215], [0.5, 0.51], [0.75, 0.805], [1, 0.995]],
+    id: 'berlin-color', name: '베를린', slug: 'berlin', code: 'BER', color: '#7f8f63',
+    desc: '바랜 초록과 크림빛 명부',
+    wb: [1.025, 1.0, 0.945], sat: 0.74,
+    hue: { red: [4, 0.86, 0], orange: [4, 0.92, 0.01], yellow: [-2, 0.78, 0], green: [14, 0.52, -0.02], cyan: [0, 0.6, -0.01], blue: [-12, 0.55, 0], magenta: [0, 0.72, 0] },
+    curve: [[0, 0.03], [0.25, 0.24], [0.5, 0.505], [0.75, 0.76], [1, 0.935]],
+    shadow: [-0.006, 0.008, -0.01], high: [0.018, 0.005, -0.026],
+  },
+  {
+    id: 'berlin', name: '로마', slug: 'rome', code: 'FCO', color: '#5a5a58', // 전에 베를린이던 흑백. 저장된 설정이 흑백으로 열리도록 id는 그대로다.
+    desc: '은은한 회색빛, 고전 흑백영화', mono: [0.22, 0.6, 0.18],
+    look: { clarity: -1, vignette: 15 },
+    curve: [[0, 0.022], [0.25, 0.2], [0.5, 0.44], [0.75, 0.67], [1, 0.93]],
     shadow: [0, 0, 0], high: [0, 0, 0],
   },
 ];
+
+// 영화의 색 인상으로 만든 도시: 바탕 필름(base)에 처음 고를 때의 옵션(look)을 더한 것.
+const city = (base, x) => ({ ...FILMS.find((f) => f.id === base), base, ...x });
+FILMS.splice(-1, 0, // 흑백은 맨 끝에 둔다
+  city('rio', { id: 'losangeles', name: '로스앤젤레스', slug: 'losangeles', sign: 'LA', code: 'LAX', color: '#8772b5', desc: '보랏빛이 도는 진한 색',
+    look: { strength: 85, chrome: 'on', wbR: 2, wbB: 4, dr: '200', color: 1 } }),
+  city('lisbon', { id: 'boston', name: '보스턴', slug: 'boston', code: 'BOS', color: '#c8b24a', desc: '노랗게 바랜 빈티지',
+    look: { grain: 'medium', wbR: 1, wbB: -9, dr: '400', color: 1, vignette: 20 } }),
+  city('london', { id: 'shanghai', name: '상하이', slug: 'shanghai', code: 'PVG', color: '#e07f6c', desc: '붉은 기가 도는 따뜻한 색',
+    look: { chrome: 'on', wbR: 5, wbB: -8, dr: '200', color: 5, sharp: -1, exposure: -3, vignette: 15 } }));
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
