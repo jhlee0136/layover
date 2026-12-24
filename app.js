@@ -4,7 +4,7 @@ import { drawStamp } from './stamp.js';
 import { drawRoll } from './roll.js';
 import { COVERS } from './covers.js';
 import { Spring, project, rubber } from './motion.js';
-import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings } from './presets.js';
+import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, forgetKept } from './presets.js';
 
 const $ = (id) => document.getElementById(id);
 $('font').media = 'all';
@@ -213,7 +213,7 @@ for (const f of FILMS) {
   b.append(ring, label);
   b.onclick = () => {
     if (s.film === f.id) { setOptions(!optionsOpen); return; } // 고른 필터를 한 번 더 누르면 옵션
-    s.film = f.id; changed();
+    switchFilm(s, f.id); changed();
     subtitle(f.name, f.desc);
   };
   chips.set(f.id, b);
@@ -460,7 +460,7 @@ function renderPresets() {
     text.append(b, small);
     pick.append(coverOf(p), text);
     pick.onclick = () => {
-      Object.assign(s, p.settings);
+      Object.assign(s, p.settings); forgetKept();
       if (mode === 'edit') editRatio = s.ratio;
       changed(); closeSheet();
       subtitle(p.name, film().name);

@@ -49,7 +49,7 @@ export function toLook(s) {
     dr: { 100: 0, 200: 0.055, 400: 0.11 }[s.dr],
     color: s.color / 5,
     sharp: s.sharp / 5,
-    noise: ((s.noise + 5) / 10) ** 2, // -5 = 보정 없음, 0 = 약하게, +5 = 강하게
+    noise: s.film === 'none' && s.noise === 0 ? 0 : ((s.noise + 5) / 10) ** 2, // -5 = 보정 없음, 0 = 약하게, +5 = 강하게
     clarity: s.clarity / 5,
     vignette: s.vignette / 100,
   };
@@ -81,7 +81,25 @@ export const sameSettings = (a, b) => Object.keys(DEFAULTS).every((k) => a[k] ==
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
-export const loadSettings = () => cleanSettings(read('film.settings'));
+// ‘원본’은 손대지 않은 사진이다. 고르면 옵션을 모두 끄고, 다른 필터로 돌아가면 쓰던 옵션을 되살린다.
+const PLAIN = { ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.def])), grain: 'off', stamp: false };
+export function switchFilm(s, id) {
+  if (id === 'none' && s.film !== 'none') { write('film.kept', s); Object.assign(s, PLAIN); }
+  else if (id !== 'none' && s.film === 'none') {
+    const kept = read('film.kept');
+    if (kept) { const old = cleanSettings(kept); for (const k of Object.keys(PLAIN)) s[k] = old[k]; }
+  }
+  s.film = id;
+}
+export const forgetKept = () => write('film.kept', null); // 프리셋을 쓰면 그 옵션이 기준이 된다
+
+export function loadSettings() {
+  const s = cleanSettings(read('film.settings'));
+  let first = false; // 이 기능이 생기기 전에 ‘원본’으로 저장된 상태
+  try { first = localStorage.getItem('film.kept') === null; } catch { /* 저장소가 막힌 경우 */ }
+  if (first && s.film === 'none') { write('film.kept', s); Object.assign(s, PLAIN); write('film.settings', s); }
+  return s;
+}
 export const saveSettings = (s) => write('film.settings', s);
 export const savePresets = (p) => write('film.presets', p);
 export function loadPresets() {
