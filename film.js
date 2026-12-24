@@ -47,10 +47,10 @@ export const FILMS = [
     id: 'jeju', name: '샌프란시스코', slug: 'sanfrancisco', sign: 'SF', code: 'SFO', color: '#b3ab92', // 잠깐 제주였다. 저장된 설정이 이어지도록 id는 그대로다.
     desc: '오래된 폰카처럼 흐릿하고 차분한 색', soft: 1,
     look: { grain: 'medium', noise: 4 },
-    wb: [1.03, 1.0, 0.92], sat: 0.77,
+    wb: [1.021, 1.0, 0.944], sat: 0.77,
     hue: { red: [2, 1, 0], orange: [2, 0.92, 0.005], yellow: [2, 0.88, 0], green: [-6, 0.75, -0.01], cyan: [2, 0.8, 0], blue: [-4, 0.82, 0], magenta: [2, 0.85, 0] },
     curve: [[0, 0.055], [0.25, 0.22], [0.5, 0.46], [0.75, 0.7], [1, 0.915]],
-    shadow: [0.002, 0.004, -0.002], high: [0.008, 0.006, -0.016],
+    shadow: [0.0014, 0.0028, -0.0014], high: [0.0056, 0.0042, -0.0112],
   },
   {
     id: 'tokyo', name: '도쿄', slug: 'tokyo', code: 'HND', color: '#b5604d',
