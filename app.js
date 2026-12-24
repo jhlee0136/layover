@@ -171,7 +171,7 @@ function tick(now) {
   const size = `${mode}${src.w}x${src.h}`;
   if (size !== lastSize) { lastSize = size; layout(); }
   if (mode === 'live') {
-    if (video.currentTime !== lastTime) { lastTime = video.currentTime; main.upload(video, src.w, src.h, s.clarity !== 0); dirty = true; }
+    if (video.currentTime !== lastTime) { lastTime = video.currentTime; main.upload(video, src.w, src.h, s.clarity !== 0 || !!film().glow); dirty = true; }
   }
   if (!dirty) return;
   dirty = false;
