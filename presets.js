@@ -24,8 +24,9 @@ const DEFAULTS = {
   film: 'paris', ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.def])),
   ratio: '3:4', timer: 0, stamp: false,
 };
+export const MOVIES = new Set(['이터널 선샤인', '라라랜드', '콜 미 바이 유어 네임', '문라이즈 킹덤', '그녀 (Her)']);
 const FIRST = [
-  // 영화 스틸과 포스터의 색 인상을 참고한 샘플
+  // 영화의 색 인상을 참고한 샘플
   { name: '이터널 선샤인', settings: { ...DEFAULTS, film: 'lisbon', grain: 'strong', wbR: 1, wbB: -4, color: -2, sharp: -2, vignette: 15 } },
   { name: '라라랜드', settings: { ...DEFAULTS, film: 'rio', strength: 85, chrome: 'on', wbR: 2, wbB: 4, dr: '200', color: 1 } },
   { name: '콜 미 바이 유어 네임', settings: { ...DEFAULTS, film: 'kyoto', wbR: 1, wbB: 4, dr: '200', color: -2, sharp: -1, clarity: -2, exposure: 5 } },
@@ -107,6 +108,5 @@ export function loadPresets() {
   if (!Array.isArray(p)) return FIRST;
   return p.filter((x) => typeof x?.name === 'string').map((x) => ({
     name: x.name, settings: cleanSettings(x.settings),
-    ...(typeof x.cover === 'string' && x.cover.startsWith('data:image/jpeg;') ? { cover: x.cover } : {}),
   }));
 }

@@ -2,9 +2,8 @@ import { FILMS } from './film.js';
 import { Renderer } from './renderer.js';
 import { drawStamp } from './stamp.js';
 import { drawRoll } from './roll.js';
-import { COVERS } from './covers.js';
 import { Spring, project, rubber } from './motion.js';
-import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, forgetKept } from './presets.js';
+import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, forgetKept, MOVIES } from './presets.js';
 
 const $ = (id) => document.getElementById(id);
 $('font').media = 'all';
@@ -26,7 +25,6 @@ let editRatio = 'full';
 let comparing = false;
 let dirty = true, lastTime = -1, lastSize = '';
 let countdown = 0;
-let thumbAt = 0;
 let noticeOn = false; // 카메라 안내가 떠 있어야 하는 상태인지
 
 const chips = new Map(); // 필터 id → 버튼
@@ -35,7 +33,7 @@ try {
   main = new Renderer(view);
   lab = new Renderer(); // 썸네일과 저장용
   main.onrestore = () => { if (still && mode === 'edit') uploadStill(); lastTime = -1; layout(); };
-  lab.onrestore = () => { thumbAt = 0; };
+  lab.onrestore = () => { if (mode === 'edit') drawThumbs(); };
 } catch (e) {
   console.error(e);
   notice('이 브라우저에서는 필터를 쓸 수 없어요', '브라우저를 최신 버전으로 업데이트하거나\niPhone은 Safari, Android는 Chrome으로 열어 주세요.', false);
@@ -57,7 +55,6 @@ function notice(title, text, canRetry = true) {
 function showNotice() {
   const show = noticeOn && mode === 'live';
   $('notice').hidden = !show;
-  if (show && chips.size) drawRolls();
   frame.hidden = show;
 }
 
@@ -108,7 +105,7 @@ async function startCamera() {
     setTorch(false);
     notice('');
     $('shutter').disabled = false;
-    lastTime = -1; lastSize = ''; thumbAt = 0; liveSince = performance.now();
+    lastTime = -1; lastSize = ''; liveSince = performance.now();
   } catch (e) {
     if (token !== cameraToken) return;
     console.warn('camera', e);
@@ -117,7 +114,7 @@ async function startCamera() {
     else notice('카메라를 켜지 못했어요', '카메라를 쓰는 다른 앱을 닫고 다시 시도해 주세요.');
     // 거절한 사람에게 다시 묻지 않는다. 허용된 상태에서 난 오류만 재시도.
     const p = cameraPermission?.state;
-    if (e.name === 'NotAllowedError' ? p === 'granted' : e.name !== 'NotFoundError') retryLater(token);
+    if (e.name !== 'NotAllowedError' || p === 'granted') retryLater(token);
   }
 }
 
@@ -173,7 +170,6 @@ function tick(now) {
   if (size !== lastSize) { lastSize = size; layout(); }
   if (mode === 'live') {
     if (video.currentTime !== lastTime) { lastTime = video.currentTime; main.upload(video, src.w, src.h, s.clarity !== 0); dirty = true; }
-    if (now - thumbAt > 1500) { thumbAt = now; drawThumbs(); }
   }
   if (!dirty) return;
   dirty = false;
@@ -184,7 +180,8 @@ function tick(now) {
 const TW = 200, TH = 176; // 동그라미 안에서도 또렷한 크기
 const thumbSrc = document.createElement('canvas');
 thumbSrc.width = TW; thumbSrc.height = TH;
-let rolls = true; // 보여 줄 사진이 없어 필름 롤을 그려 둔 상태
+// 촬영 화면에서는 필름 롤을, 찍거나 불러온 사진이 있으면 그 사진에 필터를 입힌 모습을 보여 준다.
+let rolls = true;
 function drawThumbs() {
   const { el, w, h, mirror } = source();
   if (!w || !lab || lab.lost) return;
@@ -398,55 +395,11 @@ for (const box of [$('films'), $('tabs')]) {
 }
 
 // ---------- 프리셋 ----------
+// 영화 프리셋은 ‘도시(영화제목)’으로 보여 준다. 저장된 이름은 바꾸지 않는다.
+const label = (p) => (MOVIES.has(p.name) ? `${FILMS.find((f) => f.id === p.settings.film).name}(${p.name.replace(/ \(.*\)$/, '')})` : p.name);
 const summary = (p) => [FILMS.find((f) => f.id === p.film).name,
   ...Object.entries(CONTROLS).filter(([k, c]) => p[k] !== c.def || k === 'grain').map(([k, c]) => `${c.label} ${showValue(k, p[k])}`),
   p.ratio, p.timer && `타이머 ${p.timer}초`, p.stamp && '날짜'].filter(Boolean).map((t) => t.replaceAll(' ', '\u00a0')).join(', '); // 이름과 값이 다른 줄로 갈리지 않게
-
-// 고른 포스터 → 직접 그린 영화 그림 → 지금 사진에 적용한 미리보기 순서로 보여 준다.
-function coverOf(p) {
-  const src = p.cover || COVERS[p.name];
-  if (src) {
-    const img = new Image(); img.className = 'cover'; img.alt = ''; img.width = 64; img.height = 96; img.src = src;
-    return img;
-  }
-  const c = document.createElement('canvas'); c.className = 'cover'; c.width = 128; c.height = 192;
-  const { el, w, h, mirror } = source();
-  if (w && lab && !lab.lost && (mode === 'edit' || stream)) {
-    const k = Math.min(w / 128, h / 192), t = document.createElement('canvas');
-    t.width = 128; t.height = 192;
-    t.getContext('2d').drawImage(el, (w - 128 * k) / 2, (h - 192 * k) / 2, 128 * k, 192 * k, 0, 0, 128, 192);
-    lab.upload(t, 128, 192, true);
-    lab.draw({ film: FILMS.find((f) => f.id === p.settings.film), ...toLook(p.settings), width: 128, height: 192, mirror });
-    c.getContext('2d').drawImage(lab.canvas, 0, 0);
-  } else drawRoll(c, FILMS.find((f) => f.id === p.settings.film));
-  return c;
-}
-
-let coverFor = null;
-$('coverFile').onchange = async (e) => {
-  const file = e.target.files[0], target = coverFor;
-  e.target.value = '';
-  if (!file || !target) return;
-  const url = URL.createObjectURL(file), img = new Image();
-  try {
-    img.src = url;
-    await img.decode();
-    const c = document.createElement('canvas'); c.width = 240; c.height = 360;
-    const k = Math.min(img.naturalWidth / 240, img.naturalHeight / 360), ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 240, 360);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, (img.naturalWidth - 240 * k) / 2, (img.naturalHeight - 360 * k) / 2, 240 * k, 360 * k, 0, 0, 240, 360);
-    const cover = c.toDataURL('image/jpeg', 0.85);
-    presets = presets.map((p) => (p === target ? { ...p, cover } : p));
-    const ok = savePresets(presets);
-    const top = $('sheet').scrollTop;
-    renderPresets();
-    $('sheet').scrollTop = top;
-    if (!ok) toast('저장 공간이 부족해 앱을 닫으면 그림이 사라져요');
-  } catch {
-    toast('이 그림은 열 수 없어요. JPG나 PNG로 시도해 주세요');
-  } finally { URL.revokeObjectURL(url); }
-};
 
 function renderPresets() {
   $('presetNow').textContent = summary(s);
@@ -454,11 +407,11 @@ function renderPresets() {
     const li = document.createElement('li');
     li.classList.toggle('active', sameSettings(p.settings, s));
     const pick = document.createElement('button'); pick.className = 'pick';
-    const b = document.createElement('b'); b.textContent = p.name;
+    const b = document.createElement('b'); b.textContent = label(p);
     const small = document.createElement('small'); small.textContent = summary(p.settings);
     const text = document.createElement('span');
     text.append(b, small);
-    pick.append(coverOf(p), text);
+    pick.append(text);
     pick.onclick = () => {
       Object.assign(s, p.settings); forgetKept();
       if (mode === 'edit') editRatio = s.ratio;
@@ -466,21 +419,16 @@ function renderPresets() {
       subtitle(p.name, film().name);
     };
     const del = document.createElement('button'); del.className = 'tool'; del.append(icon('trash')); del.title = '삭제';
-    del.setAttribute('aria-label', `${p.name} 프리셋 삭제`);
+    del.setAttribute('aria-label', `${label(p)} 프리셋 삭제`);
     del.onclick = () => {
       const at = presets.indexOf(p);
       presets = presets.filter((x) => x !== p);
       savePresets(presets); renderPresets(); refresh();
       // 시트가 화면을 덮으므로 닫은 뒤 되돌리기를 보여 준다.
       closeSheet();
-      toast(`‘${p.name}’ 프리셋을 삭제했어요`, '되돌리기', () => { presets = [...presets.slice(0, at), p, ...presets.slice(at)]; savePresets(presets); refresh(); });
+      toast(`‘${label(p)}’ 프리셋을 삭제했어요`, '되돌리기', () => { presets = [...presets.slice(0, at), p, ...presets.slice(at)]; savePresets(presets); refresh(); });
     };
-    const pic = document.createElement('button'); pic.className = 'tool'; pic.append(icon('image')); pic.title = '그림 바꾸기';
-    pic.setAttribute('aria-label', `${p.name} 그림 바꾸기`);
-    pic.onclick = () => { coverFor = p; $('coverFile').click(); };
-    const side = document.createElement('div'); side.className = 'side';
-    side.append(pic, del);
-    li.append(pick, side);
+    li.append(pick, del);
     return li;
   }));
 }
@@ -528,18 +476,18 @@ head.onpointerup = head.onpointercancel = (e) => {
 };
 $('presetForm').onsubmit = (e) => {
   e.preventDefault();
-  const name = $('presetInput').value.trim();
-  if (!name) return;
+  const typed = $('presetInput').value.trim();
+  if (!typed) return;
+  const name = presets.find((p) => label(p) === typed)?.name ?? typed; // 보이는 이름으로 적어도 덮어쓴다
   const item = { name, settings: cleanSettings(s) };
   const i = presets.findIndex((p) => p.name === name);
-  if (presets[i]?.cover) item.cover = presets[i].cover;
   presets = i < 0 ? [item, ...presets] : presets.map((p, j) => (j === i ? item : p));
   const ok = savePresets(presets);
   navigator.storage?.persist?.().catch(() => {}); // 브라우저가 임의로 지우지 않도록 요청
   $('presetInput').value = '';
   refresh();
   closeSheet();
-  toast(ok ? `‘${name}’ 프리셋을 ${i < 0 ? '저장했어요' : '바꿨어요'}` : '저장 공간이 막혀 있어 앱을 닫으면 사라져요');
+  toast(ok ? `‘${label(item)}’ 프리셋을 ${i < 0 ? '저장했어요' : '바꿨어요'}` : '저장 공간이 막혀 있어 앱을 닫으면 사라져요');
 };
 
 // ---------- 촬영 ----------
@@ -633,6 +581,7 @@ function closeEdit() {
   endHold();
   still = null; cache = null; lastSize = ''; lastTime = -1;
   showNotice();
+  drawRolls();
   refresh();
   if (!stream && (!noticeOn || cameraPermission?.state === 'granted')) { retries = 0; startCamera(); } else video.play().catch(() => {});
   if (!photo.saved && !photo.imported) toast('저장하지 않은 사진이 있어요', '되돌리기', () => openEdit(photo, ratio));
@@ -767,12 +716,19 @@ function toast(text, action, fn) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { cancelCountdown(); stopCamera(); } else if (mode === 'live') { retries = 0; startCamera(); }
 });
+// 잠깐 사라졌던 카메라가 다시 잡히면 바로 켠다.
+navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+  if (!stream && noticeOn && mode === 'live' && !document.hidden && cameraPermission?.state === 'granted') { retries = 0; startCamera(); }
+});
 new ResizeObserver(() => layout()).observe(stage);
 
 if (history.state?.edit) history.replaceState(null, '');
 refresh();
 drawRolls();
-document.fonts?.load('500 20px "Pretendard Variable"', FILMS.map((f) => f.code).join('')).then(() => { if (rolls) drawRolls(); }).catch(() => {});
+// 폰트가 늦게 와도 롤의 공항 코드를 제 글꼴로 다시 그린다.
+const inkRolls = () => document.fonts?.load('500 20px "Pretendard Variable"', FILMS.map((f) => f.code).join('')).then(() => { if (rolls) drawRolls(); }).catch(() => {});
+$('font').addEventListener('load', inkRolls);
+inkRolls();
 requestAnimationFrame(tick);
 // 설정에서 카메라를 허용하는 순간 바로 라이브 필터 화면으로 넘어간다.
 (async () => {

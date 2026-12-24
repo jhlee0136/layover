@@ -146,7 +146,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--b
 /* 프리셋 창 */
 .sheet { width: min(100%, 480px); max-width: none; max-height: 86dvh; margin: auto auto 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: var(--bg); box-shadow: 0 60px 0 var(--bg), var(--shadow); color: var(--text); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .sheet::backdrop { background: rgba(0, 0, 0, .45); opacity: var(--dim, 1); }
-.sheet-head .tool, .side { margin-right: -12px; }
+.sheet-head .tool, .preset-list .tool { margin-right: -12px; }
 .sheet-head { position: sticky; z-index: 1; top: -8px; margin: -8px -16px 0; padding: 16px 16px 4px; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: space-between; }
 .sheet-head::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--rail); }
 .sheet h2 { margin: 0; font-size: 1.125rem; }
@@ -156,10 +156,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--b
 .preset-list li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .preset-list .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 12px 0; text-align: left; white-space: normal; }
 .preset-list .pick span { min-width: 0; }
-.cover { flex: none; width: 64px; height: 96px; border-radius: 8px; background: var(--bg-3); object-fit: cover; }
-.preset-list li.active .cover { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand); }
-.side { display: flex; flex-direction: column; }
-.side .tool { color: var(--text-2); }
+.preset-list .tool { color: var(--text-2); }
 .preset-list b, .sheet h2, .solid, .preset-form label { font-weight: 500; }
 .preset-list b { display: block; font-size: 1rem; }
 .preset-list li.active b { color: var(--brand-strong); }
@@ -196,7 +193,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--b
   .toast { top: 16px; left: calc((100vw - 350px) / 2); max-width: calc(100vw - 382px); }
 }
 @media (hover: hover) {
-  .film:hover, .tabs button:hover, .choices button:hover, .side .tool:hover { color: var(--text); }
+  .film:hover, .tabs button:hover, .choices button:hover, .preset-list .tool:hover { color: var(--text); }
   .tabs button[aria-pressed="true"]:hover { color: var(--on-ink); }
 }
 @media (prefers-reduced-motion: reduce) {
