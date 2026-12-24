@@ -82,23 +82,38 @@ export const sameSettings = (a, b) => Object.keys(DEFAULTS).every((k) => a[k] ==
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
-// ‘원본’은 손대지 않은 사진이다. 고르면 옵션을 모두 끄고, 다른 필터로 돌아가면 쓰던 옵션을 되살린다.
+// 필터마다 자기 옵션을 기억한다. 비율·타이머·날짜 스탬프는 색감이 아니므로 어느 필터에서나 함께 쓴다.
+// ‘원본’은 손대지 않은 사진이라 기억하지 않는다. 고를 때마다 옵션과 스탬프를 끄고, 나올 때 스탬프를 되살린다.
 const PLAIN = { ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.def])), grain: 'off', stamp: false };
+const lookOf = (s) => Object.fromEntries(Object.keys(CONTROLS).map((k) => [k, s[k]]));
+let looks = {}; // { 필터 id: 옵션, stamp }
+function keepLook(s) {
+  if (s.film === 'none') return;
+  looks[s.film] = lookOf(s); looks.stamp = s.stamp;
+  write('film.looks', looks);
+}
 export function switchFilm(s, id) {
-  if (id === 'none' && s.film !== 'none') { write('film.kept', s); Object.assign(s, PLAIN); }
-  else if (id !== 'none' && s.film === 'none') {
-    const kept = read('film.kept');
-    if (kept) { const old = cleanSettings(kept); for (const k of Object.keys(PLAIN)) s[k] = old[k]; }
+  keepLook(s);
+  if (id === 'none') Object.assign(s, PLAIN);
+  else {
+    Object.assign(s, lookOf(cleanSettings(looks[id]))); // 처음 고르는 필터는 기본값
+    if (s.film === 'none') s.stamp = looks.stamp === true;
   }
   s.film = id;
 }
-export const forgetKept = () => write('film.kept', null); // 프리셋을 쓰면 그 옵션이 기준이 된다
+export function usePreset(s, settings) { keepLook(s); Object.assign(s, settings); } // 프리셋은 그 필터의 옵션만 바꾼다
 
 export function loadSettings() {
-  const s = cleanSettings(read('film.settings'));
-  let first = false; // 이 기능이 생기기 전에 ‘원본’으로 저장된 상태
-  try { first = localStorage.getItem('film.kept') === null; } catch { /* 저장소가 막힌 경우 */ }
-  if (first && s.film === 'none') { write('film.kept', s); Object.assign(s, PLAIN); write('film.settings', s); }
+  const s = cleanSettings(read('film.settings')), saved = read('film.looks');
+  if (saved && typeof saved === 'object') { looks = saved; return s; }
+  // 모든 필터가 옵션을 함께 쓰던 때의 상태를 옮긴다. 다른 필터의 프리셋에서 묻어온 옵션은 기본값으로 돌린다.
+  const kept = read('film.kept'), old = s.film === 'none' && kept ? cleanSettings(kept) : s;
+  const twins = loadPresets().filter((p) => Object.keys(CONTROLS).every((k) => p.settings[k] === old[k]));
+  if (twins.length && !twins.some((p) => p.settings.film === old.film)) Object.assign(old, lookOf(DEFAULTS));
+  looks.stamp = old.stamp;
+  keepLook(old);
+  if (s.film === 'none') Object.assign(s, PLAIN);
+  write('film.looks', looks); write('film.settings', s);
   return s;
 }
 export const saveSettings = (s) => write('film.settings', s);

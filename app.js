@@ -3,7 +3,7 @@ import { Renderer } from './renderer.js';
 import { drawStamp } from './stamp.js';
 import { drawRoll, BOARD_FONT } from './roll.js';
 import { Spring, project, rubber } from './motion.js';
-import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, forgetKept, MOVIES } from './presets.js';
+import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, MOVIES } from './presets.js';
 
 const $ = (id) => document.getElementById(id);
 $('font').media = 'all';
@@ -442,7 +442,7 @@ function renderPresets() {
     text.append(b, small);
     pick.append(text);
     pick.onclick = () => {
-      Object.assign(s, p.settings); forgetKept();
+      usePreset(s, p.settings);
       if (mode === 'edit') editRatio = s.ratio;
       changed(); closeSheet();
       subtitle('', label(p), signOf(film()));
