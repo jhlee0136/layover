@@ -1,24 +1,22 @@
-// 사진이 없을 때 필터 자리에 보여 주는 35mm 필름 롤.
-// 광택과 그림자 없이 평평한 색면으로만 그리고, 라벨에 도시의 공항 코드를 적는다.
-const CAP = '#26262a', PAPER = '#fbfaf6';
+// 사진이 없을 때 필터 자리에 보여 주는 그림: 필터 색 바탕에 공항 전광판처럼 적은 공항 코드.
+export const BOARD_FONT = '700 52px "Layover Board"';
 
-// 원 안에 200x176 기준으로 그린다.
 export function drawRoll(canvas, film) {
-  const c = canvas.getContext('2d'), k = Math.min(canvas.width / 176, canvas.height / 176);
-  const [body, stripe] = film.colors;
-  const box = (x, y, w, h, r, fill) => { c.fillStyle = fill; c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); c.fill(); };
+  const c = canvas.getContext('2d'), k = Math.min(canvas.width, canvas.height) / 176;
+  const W = 41.4, H = 64, GAP = 4;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
-  c.globalAlpha = 0.24; c.fillStyle = body; c.fillRect(0, 0, canvas.width, canvas.height); c.globalAlpha = 1;
-  c.setTransform(k, 0, 0, k, canvas.width / 2 - 100 * k, canvas.height / 2 - 88 * k);
-  box(89, 18, 22, 20, 3, CAP);          // 심
-  box(51, 36, 98, 110, 0, body);        // 몸통
-  box(51, 66, 98, 48, 0, PAPER);        // 라벨
-  box(51, 114, 98, 8, 0, stripe);       // 띠
-  box(47, 31, 106, 10, 3, CAP);         // 위아래 뚜껑
-  box(47, 142, 106, 10, 3, CAP);
-  c.fillStyle = '#17171a'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  c.font = '500 38px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
-  c.fillText(film.code, 100, 104.5, 88);
+  c.fillStyle = film.color; c.fillRect(0, 0, canvas.width, canvas.height);
+  c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2); // 가운데가 0, 0
+  c.font = `${BOARD_FONT}, monospace`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  [...film.code].forEach((ch, i) => {
+    const x = (i - 1.5) * (W + GAP) + GAP / 2;
+    const g = c.createLinearGradient(0, -H / 2, 0, H / 2); // 위아래 두 장이 접히는 판
+    for (const [at, color] of [[0, '#2b302d'], [0.5, '#1f2321'], [0.5, '#2c322e'], [1, '#262b28']]) g.addColorStop(at, color);
+    c.fillStyle = g; c.beginPath();
+    if (c.roundRect) c.roundRect(x, -H / 2, W, H, 4); else c.rect(x, -H / 2, W, H);
+    c.fill();
+    c.fillStyle = '#fff'; c.fillText(ch, x + W / 2, 18.7);
+    c.fillStyle = 'rgba(0, 0, 0, .75)'; c.fillRect(x, -0.75, W, 1.5);
+  });
   c.setTransform(1, 0, 0, 1, 0, 0);
 }

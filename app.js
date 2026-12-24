@@ -1,7 +1,7 @@
 import { FILMS } from './film.js';
 import { Renderer } from './renderer.js';
 import { drawStamp } from './stamp.js';
-import { drawRoll } from './roll.js';
+import { drawRoll, BOARD_FONT } from './roll.js';
 import { Spring, project, rubber } from './motion.js';
 import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, forgetKept, MOVIES } from './presets.js';
 
@@ -180,7 +180,7 @@ function tick(now) {
 const TW = 200, TH = 176; // 동그라미 안에서도 또렷한 크기
 const thumbSrc = document.createElement('canvas');
 thumbSrc.width = TW; thumbSrc.height = TH;
-// 촬영 화면에서는 필름 롤을, 찍거나 불러온 사진이 있으면 그 사진에 필터를 입힌 모습을 보여 준다.
+// 촬영 화면에서는 전광판 그림을, 찍거나 불러온 사진이 있으면 그 사진에 필터를 입힌 모습을 보여 준다.
 let rolls = true;
 function drawThumbs() {
   const { el, w, h, mirror } = source();
@@ -211,7 +211,7 @@ for (const f of FILMS) {
   b.onclick = () => {
     if (s.film === f.id) { setOptions(!optionsOpen); return; } // 고른 필터를 한 번 더 누르면 옵션
     switchFilm(s, f.id); changed();
-    subtitle(f.name, f.desc);
+    subtitle('', `${f.name}, ${f.desc}`, signOf(f));
   };
   chips.set(f.id, b);
   $('films').append(b);
@@ -236,14 +236,43 @@ function setButton(id, name, text) {
   $(id).querySelector('span').textContent = text;
 }
 
-// 필터 이름을 영화 자막처럼 잠깐 보여 준다. 저장되는 사진에는 들어가지 않는다.
+// 고른 필터를 공항 전광판처럼 잠깐 보여 준다. 저장되는 사진에는 들어가지 않는다.
 let captionRun;
-function subtitle(title, text) {
+function subtitle(title, text, sign = '') {
   const el = $('caption'), from = getComputedStyle(el).opacity;
   captionRun?.cancel();
-  el.firstChild.textContent = title;
-  el.lastChild.textContent = text;
-  captionRun = el.animate([{ opacity: from }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 1900);
+  el.querySelector('b').textContent = title;
+  el.lastElementChild.textContent = text;
+  flipBoard(sign);
+  captionRun = el.animate([{ opacity: from }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], sign ? 2600 : 1900);
+}
+const signOf = (f) => (f.sign ?? f.slug).toUpperCase();
+
+// 글자판은 위아래 두 장. 윗장이 접혀 내려오며 다음 글자로 바뀐다.
+let boardRun = 0;
+function flipBoard(word) {
+  const run = ++boardRun, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const half = (side, ch) => { const e = document.createElement('em'); e.className = side; e.dataset.c = ch; return e; };
+  $('board').replaceChildren(...[...word].map((ch, i) => {
+    const tile = document.createElement('i'), up = half('up', calm ? ch : ' '), down = half('down', calm ? ch : ' ');
+    tile.append(up, down);
+    if (!calm) (async () => {
+      let now = ' ';
+      for (let left = 2 + Math.ceil(i / 2); left >= 0 && ch !== ' '; left--) { // 뒤쪽 글자일수록 늦게 멈춘다
+        const next = left ? String.fromCharCode(65 + Math.floor(Math.random() * 26)) : ch;
+        const front = half('up', now), back = half('down', next), t = left ? 55 : 90;
+        up.dataset.c = next;
+        tile.append(front);
+        await front.animate([{ transform: 'rotateX(0)' }, { transform: 'rotateX(-90deg)' }], { duration: t, easing: 'ease-in' }).finished;
+        front.replaceWith(back);
+        await back.animate([{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: t, easing: 'ease-out' }).finished;
+        down.dataset.c = now = next;
+        back.remove();
+        if (run !== boardRun) return;
+      }
+    })().catch(() => {});
+    return tile;
+  }));
 }
 
 // 옵션을 여닫으면 사진은 지금 보이는 크기에서 새 크기로 이어서 움직인다.
@@ -416,7 +445,7 @@ function renderPresets() {
       Object.assign(s, p.settings); forgetKept();
       if (mode === 'edit') editRatio = s.ratio;
       changed(); closeSheet();
-      subtitle(p.name, film().name);
+      subtitle('', label(p), signOf(film()));
     };
     const del = document.createElement('button'); del.className = 'tool'; del.append(icon('trash')); del.title = '삭제';
     del.setAttribute('aria-label', `${label(p)} 프리셋 삭제`);
@@ -725,10 +754,7 @@ new ResizeObserver(() => layout()).observe(stage);
 if (history.state?.edit) history.replaceState(null, '');
 refresh();
 drawRolls();
-// 폰트가 늦게 와도 롤의 공항 코드를 제 글꼴로 다시 그린다.
-const inkRolls = () => document.fonts?.load('500 20px "Pretendard Variable"', FILMS.map((f) => f.code).join('')).then(() => { if (rolls) drawRolls(); }).catch(() => {});
-$('font').addEventListener('load', inkRolls);
-inkRolls();
+document.fonts?.load(BOARD_FONT, 'A').then(() => { if (rolls) drawRolls(); }).catch(() => {}); // 글꼴이 늦게 와도 다시 그린다
 requestAnimationFrame(tick);
 // 설정에서 카메라를 허용하는 순간 바로 라이브 필터 화면으로 넘어간다.
 (async () => {

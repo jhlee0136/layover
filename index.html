@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>layover</title>
 <meta name="description" content="필름 색감으로 찍는 개인용 카메라">
@@ -56,7 +56,7 @@
     <canvas id="stampView" aria-hidden="true"></canvas>
     <div id="before" class="before" hidden>원본</div>
     <div class="grid" aria-hidden="true"></div>
-    <p id="caption" class="caption" aria-hidden="true"><b></b><span></span></p>
+    <p id="caption" class="caption" aria-hidden="true"><i id="board" class="board"></i><b></b><span></span></p>
     <div id="shade" class="shade"></div>
     <div id="count" class="count" aria-live="assertive"></div>
   </div>

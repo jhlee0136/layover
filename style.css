@@ -17,6 +17,8 @@
     color-scheme: dark;
   }
 }
+/* 전광판 글꼴: Noto Sans Mono 대문자만 (SIL OFL, fonts/OFL.txt) */
+@font-face { font-family: "Layover Board"; src: url(fonts/board.woff2) format("woff2"); font-weight: 700; font-display: block; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
@@ -46,7 +48,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 /* 머리말 */
 .top { display: flex; align-items: center; width: 100%; max-width: var(--wide); min-height: 48px; margin: 0 auto; padding: 0 calc(var(--gut) - 12px) 0 var(--gut); }
-.brand { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 1.3125rem; font-weight: 300; letter-spacing: 0; line-height: 1; }
+.brand { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font: 700 1.1875rem/1 "Layover Board", monospace; letter-spacing: .03em; text-transform: uppercase; }
 .brand svg { width: 24px; height: 24px; fill: currentColor; stroke: none; }
 
 /* 스토리처럼 고르는 필터 */
@@ -81,6 +83,15 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .panning .grid { opacity: 1; }
 .caption { position: absolute; left: 0; right: 0; bottom: 13%; margin: 0; padding: 0 16px; color: #fff; font-size: 1rem; font-weight: 400; line-height: 1.5; text-align: center; text-wrap: balance; word-break: keep-all; text-shadow: 0 0 14px rgba(0, 0, 0, .55), 0 1px 4px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; }
 .caption b { display: block; font-size: 1.375rem; font-weight: 400; letter-spacing: -.02em; line-height: 1.25; }
+.caption b:empty { display: none; }
+.board { display: flex; justify-content: center; gap: 3px; margin-bottom: 8px; font: 700 1.5rem/40px "Layover Board", monospace; text-shadow: none; }
+.board:empty { display: none; }
+.board i { position: relative; width: 30px; height: 40px; perspective: 160px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+.board em { position: absolute; left: 0; right: 0; height: 19.5px; overflow: hidden; font-style: normal; backface-visibility: hidden; }
+.board em::before { content: attr(data-c); display: block; height: 40px; white-space: pre; }
+.board .up { top: 0; border-radius: 4px 4px 0 0; background: linear-gradient(#2b302d, #1f2321); transform-origin: 50% 100%; }
+.board .down { bottom: 0; border-radius: 0 0 4px 4px; background: linear-gradient(#2c322e, #262b28); transform-origin: 50% 0; }
+.board .down::before { margin-top: -20.5px; }
 .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 .shade.snap { animation: snap .22s ease-out; }
 @keyframes snap { from { opacity: 1; } }

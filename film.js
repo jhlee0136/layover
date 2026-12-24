@@ -1,7 +1,8 @@
 // 필름 색감 정의와 3D LUT 생성.
 // 각 필름은 "화이트밸런스 → 색상별 보정(OKLCh) → 톤 커브 → 명부/암부 색조" 순서로 계산된다.
 // name은 색감에서 떠올린 도시 이름, slug는 저장 파일 이름에 쓴다.
-// code는 필름 롤 라벨에 적는 공항 코드(교토는 공항이 없어 가까운 간사이 KIX), colors는 롤의 몸통과 띠 색.
+// code는 목록의 전광판에 적는 공항 코드(교토는 공항이 없어 가까운 간사이 KIX), color는 그 바탕색.
+// sign은 필터를 골랐을 때 전광판에 뜨는 이름(없으면 slug).
 // id는 저장된 프리셋과 이어져 있으므로 바꾸지 않는다.
 // 값은 실제 필름의 인상을 참고해 눈으로 맞춘 것이며 제조사 공식 데이터가 아니다.
 
@@ -13,10 +14,10 @@ const HUE = { red: 27, orange: 58, yellow: 108, green: 143, cyan: 197, blue: 260
 
 export const FILMS = [
   {
-    id: 'none', name: '원본', slug: 'original', code: 'RAW', colors: ['#a8a8a4', '#6b6b68'], desc: '보정 없음',
+    id: 'none', name: '원본', slug: 'original', code: 'RAW', color: '#a8a8a4', desc: '보정 없음',
   },
   {
-    id: 'paris', name: '파리', slug: 'paris', code: 'CDG', colors: ['#e6bd9f', '#bf7f63'],
+    id: 'paris', name: '파리', slug: 'paris', code: 'CDG', color: '#e6bd9f',
     desc: '부드러운 대비, 따뜻한 피부톤',
     wb: [1.035, 1.0, 0.94], sat: 0.93,
     hue: { red: [4, 0.92, 0.01], orange: [2, 0.96, 0.02], yellow: [-4, 0.9, 0.01], green: [-9, 0.74, 0.01], cyan: [4, 0.78, 0.01], blue: [-7, 0.8, 0.015], magenta: [4, 0.88, 0] },
@@ -24,7 +25,7 @@ export const FILMS = [
     shadow: [0, 0.004, 0.006], high: [0.012, 0.004, -0.014],
   },
   {
-    id: 'rio', name: '리우', slug: 'rio', code: 'GIG', colors: ['#3f7d5a', '#e2b84d'],
+    id: 'rio', name: '리우', slug: 'rio', code: 'GIG', color: '#3f7d5a',
     desc: '진한 채도, 깊은 대비. 풍경용',
     wb: [1.01, 0.995, 1.01], sat: 1.22,
     hue: { red: [-2, 1.12, -0.015], orange: [-3, 1.04, -0.005], yellow: [0, 1.1, 0], green: [4, 1.2, -0.03], cyan: [6, 1.14, -0.03], blue: [5, 1.18, -0.045], magenta: [0, 1.12, -0.01] },
@@ -32,7 +33,7 @@ export const FILMS = [
     shadow: [0.004, -0.003, 0.008], high: [0.004, -0.002, 0.002],
   },
   {
-    id: 'seoul', name: '서울', slug: 'seoul', code: 'ICN', colors: ['#5b83b0', '#b9cbe0'],
+    id: 'seoul', name: '서울', slug: 'seoul', code: 'ICN', color: '#5b83b0',
     desc: '깨끗하고 표준적인 발색',
     wb: [0.992, 1.0, 1.015], sat: 1.08,
     hue: { green: [2, 1.03, -0.01], cyan: [2, 1.05, -0.01], blue: [2, 1.07, -0.015] },
@@ -40,7 +41,7 @@ export const FILMS = [
     shadow: [0, 0, 0.004], high: [0, 0, 0],
   },
   {
-    id: 'tokyo', name: '도쿄', slug: 'tokyo', code: 'HND', colors: ['#b5604d', '#3d7a80'],
+    id: 'tokyo', name: '도쿄', slug: 'tokyo', code: 'HND', color: '#b5604d',
     desc: '푸른 암부와 붉은 명부, 추억의 일회용 카메라',
     wb: [1.02, 1.0, 0.97], sat: 0.9,
     hue: { red: [-6, 1.06, -0.02], orange: [2, 0.95, 0], yellow: [-3, 0.92, 0], green: [10, 0.78, -0.025], cyan: [-2, 0.88, -0.015], blue: [-8, 0.86, -0.01], magenta: [-4, 0.95, 0] },
@@ -48,7 +49,7 @@ export const FILMS = [
     shadow: [-0.026, 0.012, 0.022], high: [0.026, 0.002, -0.016],
   },
   {
-    id: 'lisbon', name: '리스본', slug: 'lisbon', code: 'LIS', colors: ['#e2a94e', '#c25f3b'],
+    id: 'lisbon', name: '리스본', slug: 'lisbon', code: 'LIS', color: '#e2a94e',
     desc: '조금 더 따뜻하고 또렷한 인물용',
     wb: [1.05, 1.0, 0.91], sat: 1.0,
     hue: { red: [4, 0.96, 0], orange: [2, 1.0, 0.015], yellow: [-5, 0.96, 0], green: [-11, 0.78, 0], cyan: [2, 0.8, 0], blue: [-9, 0.82, 0], magenta: [4, 0.9, 0] },
@@ -56,7 +57,7 @@ export const FILMS = [
     shadow: [-0.002, 0.005, 0.004], high: [0.014, 0.005, -0.016],
   },
   {
-    id: 'kyoto', name: '교토', slug: 'kyoto', code: 'KIX', colors: ['#d897a6', '#8d4a5d'],
+    id: 'kyoto', name: '교토', slug: 'kyoto', code: 'KIX', color: '#d897a6',
     desc: '선명한 색에 부드러운 피부톤',
     wb: [1.012, 0.998, 1.0], sat: 1.07,
     hue: { red: [0, 1.0, 0.01], orange: [-2, 0.93, 0.025], green: [2, 1.06, 0], cyan: [0, 1.06, 0], blue: [0, 1.08, -0.01], magenta: [0, 1.05, 0.005] },
@@ -64,7 +65,7 @@ export const FILMS = [
     shadow: [0.003, 0, 0.004], high: [0.004, 0, 0.001],
   },
   {
-    id: 'newyork', name: '뉴욕', slug: 'newyork', code: 'JFK', colors: ['#8c8571', '#4a5560'],
+    id: 'newyork', name: '뉴욕', slug: 'newyork', sign: 'NEW YORK', code: 'JFK', color: '#8c8571',
     desc: '차분한 채도, 다큐멘터리 톤',
     wb: [1.01, 1.0, 0.97], sat: 0.8,
     hue: { red: [3, 0.92, -0.02], orange: [3, 0.92, -0.005], yellow: [-4, 0.88, -0.01], green: [-6, 0.78, -0.02], cyan: [-2, 0.85, -0.015], blue: [-10, 0.82, -0.02], magenta: [0, 0.8, -0.01] },
@@ -72,7 +73,7 @@ export const FILMS = [
     shadow: [-0.002, 0.002, 0.006], high: [0.006, 0.003, -0.008],
   },
   {
-    id: 'helsinki', name: '헬싱키', slug: 'helsinki', code: 'HEL', colors: ['#9fcabb', '#5b978a'],
+    id: 'helsinki', name: '헬싱키', slug: 'helsinki', code: 'HEL', color: '#9fcabb',
     desc: '밝고 맑은 파스텔, 민트빛 초록',
     wb: [0.985, 1.005, 1.01], sat: 0.88,
     hue: { red: [2, 0.92, 0.015], orange: [-3, 0.9, 0.03], yellow: [2, 0.86, 0.02], green: [11, 0.8, 0.03], cyan: [-3, 0.92, 0.025], blue: [-9, 0.85, 0.03], magenta: [0, 0.9, 0.015] },
@@ -80,7 +81,7 @@ export const FILMS = [
     shadow: [-0.008, 0.008, 0.008], high: [0.003, 0.002, 0],
   },
   {
-    id: 'london', name: '런던', slug: 'london', code: 'LHR', colors: ['#6c808b', '#b8a489'],
+    id: 'london', name: '런던', slug: 'london', code: 'LHR', color: '#6c808b',
     desc: '낮은 대비와 채도, 영화 톤',
     wb: [1.0, 1.0, 0.985], sat: 0.74,
     hue: { orange: [1, 1.04, 0], green: [4, 0.88, -0.01], blue: [-7, 0.9, -0.01] },
@@ -88,7 +89,7 @@ export const FILMS = [
     shadow: [-0.006, 0.003, 0.007], high: [0.004, 0.003, -0.005],
   },
   {
-    id: 'berlin', name: '베를린', slug: 'berlin', code: 'BER', colors: ['#5a5a58', '#c9c9c5'],
+    id: 'berlin', name: '베를린', slug: 'berlin', code: 'BER', color: '#5a5a58',
     desc: '결이 고운 흑백', mono: [0.3, 0.56, 0.14],
     curve: [[0, 0.008], [0.25, 0.215], [0.5, 0.51], [0.75, 0.805], [1, 0.995]],
     shadow: [0, 0, 0], high: [0, 0, 0],
