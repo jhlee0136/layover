@@ -1,0 +1,28 @@
+/* 첫 화면(전광판). 보일지는 start.js가 정한다. */
+.landing-page { display: none; }
+.landing { background: #1d211f; }
+.landing body > :not(.landing-page) { visibility: hidden; } /* 뒤의 앱은 누르거나 읽히지 않게 */
+.landing .landing-page, .landing-page.leaving { --gap: clamp(3px, .6vw, 8px); --w: min(100vw - 32px, 840px, 103vh); --t: calc((var(--w) - 6 * var(--gap)) / 7); --h: calc(var(--t) * 1.36);
+  position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: var(--w); place-content: center; width: 100%; border: 0; border-radius: 0; padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: linear-gradient(#2a302d, #1d211f); color: #fff; font: 400 1.0625rem/1.5 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.landing-page.leaving { pointer-events: none; }
+.landing-page:focus-visible { outline: 3px solid #7ba3ff; outline-offset: -6px; }
+.row { display: grid; grid-template-columns: repeat(7, var(--t)); gap: var(--gap); font: 700 calc(var(--t) * .8)/var(--h) "Layover Board", monospace; text-align: center; white-space: normal; text-wrap: balance; }
+.landing-page cite { margin-top: 10px; color: #a9b2ad; font-size: .875rem; font-style: normal; text-align: center; }
+#city { margin-top: calc(var(--gap) * 2); }
+.row i { position: relative; height: var(--h); perspective: calc(var(--t) * 5); font-style: normal; }
+/* 양옆의 작은 고리 */
+.row i::before, .row i::after { content: ""; position: absolute; z-index: 1; top: 50%; width: 2px; height: 10%; transform: translateY(-50%); background: #6d7671; }
+.row i::before { left: 0; } .row i::after { right: 0; }
+.row em { position: absolute; left: 0; right: 0; height: calc(var(--h) / 2 - .75px); overflow: hidden; font-style: normal; backface-visibility: hidden; }
+.row em::before { content: attr(data-c); display: block; height: var(--h); white-space: pre; }
+.row .up { top: 0; border-radius: 5px 5px 0 0; background: linear-gradient(#232826, #181b1a); transform-origin: 50% 100%; }
+.row .down { bottom: 0; border-radius: 0 0 5px 5px; background: linear-gradient(#252a27, #1e2220); transform-origin: 50% 0; }
+.row .down::before { margin-top: calc(var(--h) / -2 - .75px); }
+.landing-page .lead, .landing-page cite { font-family: "Layover Board", monospace; font-weight: 700; }
+.landing-page .lead { margin-top: clamp(28px, 5vh, 48px); text-align: center; white-space: normal; text-wrap: balance; }
+.landing-page cite { margin-top: 10px; color: #a9b2ad; font-size: .875rem; font-style: normal; text-align: center; }
+/* 폰에서는 전광판이 주인공이 되도록 대사를 작게, 늘 두 줄로 */
+@media (max-width: 600px) {
+  .landing-page .lead { justify-self: center; max-width: 19em; font-size: .8125rem; }
+  .landing-page cite { margin-top: 8px; font-size: .6875rem; }
+}

@@ -17,7 +17,7 @@
     color-scheme: dark;
   }
 }
-/* 전광판 글꼴: Noto Sans Mono 대문자만 (SIL OFL, fonts/OFL.txt) */
+/* 전광판 글꼴: Noto Sans Mono 영문자와 문장부호 몇 개만 (SIL OFL, fonts/OFL.txt) */
 @font-face { font-family: "Layover Board"; src: url(fonts/board.woff2) format("woff2"); font-weight: 700; font-display: block; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }

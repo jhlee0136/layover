@@ -13,6 +13,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="layover">
+<meta property="og:type" content="website">
+<meta property="og:title" content="layover">
+<meta property="og:description" content="앱스토어 없이 바로 열어 쓰는 필름 색감 카메라">
+<meta property="og:url" content="https://jhlee0136.github.io/layover/">
+<meta property="og:image" content="https://jhlee0136.github.io/layover/icons/og.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -20,8 +25,17 @@
 <!-- Pretendard (SIL OFL). 화면을 막지 않도록 app.js가 켠다 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin media="print" id="font">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="landing.css">
+<script src="start.js"></script>
 </head>
 <body data-mode="live">
+<!-- 브라우저로 열었을 때의 첫 화면. 어디를 눌러도 카메라로 넘어간다. -->
+<button id="landing" class="landing-page" aria-label="layover 앱 열기">
+  <span id="name" class="row"></span>
+  <span id="city" class="row"></span>
+  <span class="lead" lang="en">“I will cherish my visit here in memory as long as I live.”</span>
+  <cite lang="en">Roman Holiday</cite>
+</button>
 <!-- 아이콘: 24 격자 -->
 <svg class="sprite" aria-hidden="true">
   <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2"/></symbol>

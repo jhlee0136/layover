@@ -1,10 +1,10 @@
 // 저장해 둔 파일로 바로 연다(네트워크를 기다리지 않음).
 // 앱을 고쳐 배포할 때는 아래 버전을 올려야 폰에 새 파일이 전달된다. 새 버전이 준비되면 앱이 새로고침을 권한다.
-const CACHE = 'layover-v16';
+const CACHE = 'layover-v17';
 // Pretendard는 쓰는 글자 조각만 내려받아 따로 보관한다. 앱 버전이 올라가도 다시 받지 않는다.
 const FONTS = 'es-font-pretendard-1.3.9';
 const FONT_URL = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'film.js', 'renderer.js', 'stamp.js', 'presets.js', 'motion.js', 'roll.js',
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'film.js', 'renderer.js', 'stamp.js', 'presets.js', 'motion.js', 'roll.js', 'start.js', 'landing.js', 'landing.css',
   'fonts/board.woff2', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

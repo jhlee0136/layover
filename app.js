@@ -2,6 +2,7 @@ import { FILMS } from './film.js';
 import { Renderer } from './renderer.js';
 import { drawStamp } from './stamp.js';
 import { drawRoll, BOARD_FONT } from './roll.js';
+import { onLanding, showLanding } from './landing.js';
 import { Spring, project, rubber } from './motion.js';
 import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, startOf, MOVIES } from './presets.js';
 
@@ -75,6 +76,7 @@ function retryLater(token) {
 }
 
 async function startCamera() {
+  if (onLanding()) return; // 첫 화면을 넘긴 뒤에 카메라 허용을 묻는다
   if (!main) return;
   stopCamera();
   const token = cameraToken;
@@ -769,6 +771,8 @@ requestAnimationFrame(tick);
   } catch { /* 권한 조회를 지원하지 않는 브라우저 */ }
   startCamera();
 })();
+let updated = false; // 첫 화면을 보는 동안 새 버전이 준비됐는지
+if (onLanding()) showLanding(() => { if (updated) location.reload(); else startCamera(); });
 // ---------- 홈 화면 추가 안내 ----------
 // 이미 설치해 연 경우와 한 번 닫은 뒤에는 보여 주지 않는다.
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -805,7 +809,8 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   } else {
     // 새 버전을 받으면 알려 주고, 누를 때만 다시 연다.
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (mode === 'live' && $('toast').hidden) toast('새 버전이 준비됐어요', '새로고침', () => location.reload());
+      if (onLanding()) updated = true;
+      else if (mode === 'live' && $('toast').hidden) toast('새 버전이 준비됐어요', '새로고침', () => location.reload());
     }, { once: true });
   }
   navigator.serviceWorker.register('sw.js').catch(console.warn);
