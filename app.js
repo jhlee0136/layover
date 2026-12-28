@@ -4,8 +4,9 @@ import { drawStamp } from './stamp.js';
 import { drawRoll, BOARD_FONT } from './roll.js';
 import { onLanding, showLanding } from './landing.js';
 import { createGrid } from './level.js';
+import { ROLL, roll } from './darkroom.js';
 import { Spring, project, rubber } from './motion.js';
-import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, startOf, firstLook, sameLook, MOVIES } from './presets.js';
+import { read, write, CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, lookFor, usePreset, startOf, firstLook, sameLook, MOVIES } from './presets.js';
 
 const $ = (id) => document.getElementById(id);
 $('font').media = 'all';
@@ -27,6 +28,7 @@ let editRatio = 'full';
 let comparing = false;
 let dirty = true, lastTime = -1, lastSize = '';
 let countdown = 0;
+let wipe = null;         // 필터를 넘기는 중: { id, from, to }
 let noticeOn = false; // 카메라 안내가 떠 있어야 하는 상태인지
 
 const chips = new Map(); // 필터 id → 버튼
@@ -112,7 +114,7 @@ async function startCamera() {
     $('shutter').disabled = false;
     lastTime = -1; lastSize = ''; liveSince = performance.now();
     grid.live(mode === 'live');
-    if (mode === 'live') hintOnce('film.evHint', '화면을 위아래로 밀면 밝기가 바뀌어요');
+    if (mode === 'live' && !rolling()) hintOnce('film.swipeHint', '좌우로 밀면 필터가, 위아래로 밀면 밝기가 바뀌어요');
   } catch (e) {
     if (token !== cameraToken) return;
     console.warn('camera', e);
@@ -159,7 +161,7 @@ function layout() {
   layout.crop = crop;
   stampView.width = layout.w;
   stampView.height = layout.h;
-  if (s.stamp) drawStamp(stampView.getContext('2d'), layout.w, layout.h, mode === 'edit' ? still.date : new Date());
+  if (stampOn()) drawStamp(stampView.getContext('2d'), layout.w, layout.h, mode === 'edit' ? still.date : new Date());
   dirty = true;
   const pannable = canPan();
   frame.classList.toggle('pannable', pannable);
@@ -180,8 +182,13 @@ function tick(now) {
   }
   if (!dirty) return;
   dirty = false;
-  const opt = comparing ? { film: FILMS[0] } : look();
-  main.draw({ ...opt, width: layout.w, height: layout.h, crop: layout.crop, mirror: src.mirror, seed: mode === 'live' ? Math.floor(now / 80) % 97 : 0 });
+  const base = { width: layout.w, height: layout.h, crop: layout.crop, mirror: src.mirror, seed: mode === 'live' ? Math.floor(now / 80) % 97 : 0 };
+  const sliding = wipe && !comparing;
+  if (!sliding) { main.draw({ ...(comparing ? { film: FILMS[0] } : look()), ...base }); return; }
+  // 두 필터를 각자 보이는 만큼만 그려 한 장 그리는 것과 부담이 같다
+  const x = Math.max(-1, Math.min(1, wipeX.value)), at = x < 0 ? 1 + x : x, left = [0, at], right = [at, 1];
+  main.draw({ ...wipe.from, ...base, span: x < 0 ? left : right });
+  main.draw({ ...wipe.to, ...base, span: x < 0 ? right : left });
 }
 
 const TW = 200, TH = 176; // 동그라미 안에서도 또렷한 크기
@@ -208,6 +215,10 @@ function drawRolls() {
 }
 
 // ---------- 설정 UI ----------
+function pickFilm(f) {
+  switchFilm(s, f.id); changed();
+  subtitle('', `${f.name}, ${f.desc}`, f.code);
+}
 for (const f of FILMS) {
   const b = document.createElement('button');
   b.className = 'film';
@@ -218,8 +229,7 @@ for (const f of FILMS) {
   b.append(ring, label);
   b.onclick = () => {
     if (s.film === f.id) { setOptions(!optionsOpen); return; } // 고른 필터를 한 번 더 누르면 옵션
-    switchFilm(s, f.id); changed();
-    subtitle('', `${f.name}, ${f.desc}`, f.code);
+    pickFilm(f);
   };
   chips.set(f.id, b);
   $('films').append(b);
@@ -375,6 +385,7 @@ function refresh() {
 }
 
 function changed() {
+  if (wipe) stopWipe();
   saveSettings(s);
   refresh();
   layout();
@@ -497,47 +508,49 @@ function renderPresets() {
   }));
 }
 $('presetOpen').onclick = () => { cancelCountdown(); renderPresets(); openSheet(); };
-$('sheetClose').onclick = () => closeSheet();
-$('sheet').onclick = (e) => { if (e.target === $('sheet')) closeSheet(); };
-$('sheet').oncancel = (e) => { if (e.target === $('sheet')) { e.preventDefault(); closeSheet(); } };
 
-// 프리셋 창: 아래에서 올라오고, 머리 부분을 끌어 내리면 같은 길로 닫힌다.
-const sheetY = new Spring(0, (y) => {
-  $('sheet').style.transform = y ? `translateY(${y}px)` : '';
-  $('sheet').style.setProperty('--dim', Math.max(0, Math.min(1, 1 - y / ($('sheet').offsetHeight || 1))));
-});
-function openSheet() {
-  const el = $('sheet');
-  el.showModal(); el.focus(); el.scrollTop = 0;
-  sheetY.set(el.offsetHeight);
-  sheetY.to(0, { response: 0.35 });
+// 아래에서 올라오는 창. 머리 부분을 끌어 내리면 같은 길로 닫힌다.
+function makeSheet(el) {
+  const head = el.querySelector('.sheet-head');
+  const y = new Spring(0, (v) => {
+    el.style.transform = v ? `translateY(${v}px)` : '';
+    el.style.setProperty('--dim', Math.max(0, Math.min(1, 1 - v / (el.offsetHeight || 1))));
+  });
+  const open = () => {
+    el.showModal(); el.focus(); el.scrollTop = 0;
+    y.set(el.offsetHeight);
+    y.to(0, { response: 0.35 });
+  };
+  const close = (velocity) => {
+    if (el.open) y.to(el.offsetHeight + 8, { response: 0.3, velocity, rest: 6, done: () => el.close() });
+  };
+  head.querySelector('button').onclick = () => close();
+  el.onclick = (e) => { if (e.target === el) close(); };
+  el.oncancel = (e) => { if (e.target === el) { e.preventDefault(); close(); } };
+  let drag = null;
+  head.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+    head.setPointerCapture(e.pointerId);
+    y.stop(); // 움직이는 중에도 그 자리에서 잡힌다
+    drag = { from: e.clientY - y.value, moves: [[e.timeStamp, e.clientY]] };
+  };
+  head.onpointermove = (e) => {
+    if (!drag) return;
+    drag.moves = [...drag.moves.filter(([t]) => e.timeStamp - t < 100), [e.timeStamp, e.clientY]];
+    const at = e.clientY - drag.from;
+    y.set(at < 0 ? rubber(at, el.offsetHeight) : at);
+  };
+  head.onpointerup = head.onpointercancel = (e) => {
+    if (!drag) return;
+    const recent = drag.moves.filter(([t]) => e.timeStamp - t < 100), [t0, y0] = recent[0] || [0, 0], [t1, y1] = recent.at(-1) || [0, 0];
+    const v = t1 > t0 ? (y1 - y0) / (t1 - t0) * 1000 : 0;
+    drag = null;
+    if (e.type === 'pointerup' && y.value + project(v) > el.offsetHeight / 3) close(v);
+    else y.to(0, { velocity: v, damping: 0.8, response: 0.3 });
+  };
+  return { open, close };
 }
-function closeSheet(velocity) {
-  const el = $('sheet');
-  if (el.open) sheetY.to(el.offsetHeight + 8, { response: 0.3, velocity, rest: 6, done: () => el.close() });
-}
-let drag = null;
-const head = document.querySelector('.sheet-head');
-head.onpointerdown = (e) => {
-  if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
-  head.setPointerCapture(e.pointerId);
-  sheetY.stop(); // 움직이는 중에도 그 자리에서 잡힌다
-  drag = { from: e.clientY - sheetY.value, moves: [[e.timeStamp, e.clientY]] };
-};
-head.onpointermove = (e) => {
-  if (!drag) return;
-  drag.moves = [...drag.moves.filter(([t]) => e.timeStamp - t < 100), [e.timeStamp, e.clientY]];
-  const y = e.clientY - drag.from;
-  sheetY.set(y < 0 ? rubber(y, $('sheet').offsetHeight) : y);
-};
-head.onpointerup = head.onpointercancel = (e) => {
-  if (!drag) return;
-  const recent = drag.moves.filter(([t]) => e.timeStamp - t < 100), [t0, y0] = recent[0] || [0, 0], [t1, y1] = recent.at(-1) || [0, 0];
-  const v = t1 > t0 ? (y1 - y0) / (t1 - t0) * 1000 : 0;
-  drag = null;
-  if (e.type === 'pointerup' && sheetY.value + project(v) > $('sheet').offsetHeight / 3) closeSheet(v);
-  else sheetY.to(0, { velocity: v, damping: 0.8, response: 0.3 });
-};
+const { open: openSheet, close: closeSheet } = makeSheet($('sheet'));
 $('presetForm').onsubmit = (e) => {
   e.preventDefault();
   const typed = $('presetInput').value.trim();
@@ -569,6 +582,7 @@ function showCount(n) {
 }
 $('shutter').onclick = () => {
   if (countdown) { cancelCountdown(); return; }
+  if (rolling() && !R.wound) { nudgeWind(); return; }
   if (!s.timer) { capture(); return; }
   let left = s.timer;
   showCount(left);
@@ -595,10 +609,13 @@ function toCanvas(el, w, h) {
 
 function capture() {
   if (mode !== 'live' || !stream || video.readyState < 2 || !video.videoWidth) return;
+  const onRoll = rolling();
+  if (onRoll && (!R.wound || developing > 1 || shots.length + developing >= ROLL)) return; // 감지 않았거나 앞 사진을 넣는 중
   const canvas = toCanvas(video, video.videoWidth, video.videoHeight);
   navigator.vibrate?.(12);
   $('shade').classList.remove('snap'); void $('shade').offsetWidth; $('shade').classList.add('snap');
-  openEdit({ canvas, mirror: facing === 'user', date: new Date(), saved: false, imported: false }, s.ratio);
+  const photo = { canvas, mirror: facing === 'user', date: new Date(), saved: false, imported: false };
+  if (onRoll) shootRoll(photo); else openEdit(photo, s.ratio);
 }
 
 // 사진 앞부분에 적힌 촬영 시각(EXIF). 여러 개면 가장 이른 것, 없으면 파일 날짜를 쓴다.
@@ -633,7 +650,7 @@ function openEdit(photo, ratio) {
   mode = 'edit';
   document.body.dataset.mode = 'edit';
   grid.live(false);
-  endSwipe(0);
+  endSwipe(0); stopWipe();
   showNotice();
   history.pushState({ edit: true }, '');
   uploadStill();
@@ -654,11 +671,12 @@ function closeEdit() {
   mode = 'live';
   document.body.dataset.mode = 'live';
   grid.live(!!stream);
-  endHold();
+  endHold(); stopWipe();
   still = null; cache = null; lastSize = ''; lastTime = -1;
   showNotice();
   drawRolls();
   refresh();
+  refreshRoll();
   if (!stream && (!noticeOn || cameraPermission?.state === 'granted')) { retries = 0; startCamera(); } else video.play().catch(() => {});
   if (!photo.saved && !photo.imported) toast('저장하지 않은 사진이 있어요', '되돌리기', () => openEdit(photo, ratio));
 }
@@ -721,9 +739,54 @@ function endSwipe(wait = 900) {
   clearTimeout(swipeTimer);
   swipeTimer = setTimeout(() => $('ev').classList.remove('on'), wait);
 }
+// 화면을 좌우로 밀면 옆 필터가 손가락을 따라 들어온다. 끝에서는 처음으로 이어진다.
+const wipeX = new Spring(0, (x) => { // -1 다음 필터가 다 들어옴 ~ 1 이전 필터가 다 들어옴
+  $('edge').style.left = `${(x < 0 ? 1 + x : x) * 100}%`;
+  dirty = true;
+});
+let slide = null;
+function stopWipe() {
+  slide = null; wipe = null;
+  wipeX.set(0);
+  $('edge').hidden = true;
+}
+function slideTo(e, dx) {
+  if (!slide) {
+    const held = comparing;
+    if (Math.abs(dx) < (held ? 40 : 10)) return; // 원본을 보는 동안에는 손가락이 조금 흔들려도 그대로 둔다
+    endHold();
+    captionRun?.cancel();
+    stopWipe(); // 앞서 넘기던 것은 마무리
+    const order = FILMS.filter((f) => !f.retired || f.id === s.film);
+    slide = { x: held ? e.clientX : e.clientX - dx + 10 * Math.sign(dx), order, at: order.indexOf(film()), from: look(), moves: [] };
+  }
+  slide.moves = [...slide.moves.filter(([t], i, all) => e.timeStamp - t < 100 || i === all.length - 1), [e.timeStamp, e.clientX]];
+  const x = Math.max(-1, Math.min(1, (e.clientX - slide.x) / frame.offsetWidth));
+  if (x) {
+    const n = slide.order.length, next = slide.order[(slide.at + (x < 0 ? 1 : n - 1)) % n];
+    if (wipe?.id !== next.id) wipe = { id: next.id, from: slide.from, to: { film: next, ...toLook({ film: next.id, ...lookFor(next.id) }) } };
+    $('edge').hidden = false;
+  }
+  wipeX.set(x);
+}
+function endSlide(e) {
+  const m = e.timeStamp - (slide.moves.at(-1)?.[0] ?? 0) < 100 ? slide.moves : [], x = wipeX.value, now = wipe;
+  slide = null;
+  if (!now) return;
+  const v = m.length > 1 ? (m.at(-1)[1] - m[0][1]) / Math.max(1, m.at(-1)[0] - m[0][0]) * 1000 / frame.offsetWidth : 0;
+  const side = Math.sign(x), go = e.type === 'pointerup' && (x + project(v, 0.997)) * side > 0.3;
+  if (go) {
+    navigator.vibrate?.(6);
+    pickFilm(now.to.film); // 고른 것은 바로 바뀌고, 화면은 이어서 넘어간다
+    wipe = now; wipeX.value = x; $('edge').hidden = false;
+  }
+  wipeX.to(go ? side : 0, { velocity: v, response: 0.3, rest: 0.004, done: stopWipe });
+}
 frame.onpointermove = (e) => {
   if (!grip || !e.isPrimary) return;
   const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+  // 편집 중에는 좌우로 옮길 여백이 없는 사진만 밀어서 필터를 바꾼다
+  if (slide || (!swipe && !panning && Math.abs(dx) > Math.abs(dy) && (mode === 'live' ? stream && !rolling() : layout.crop?.[2] >= 0.999))) { slideTo(e, dx); return; }
   if (mode === 'live') { swipeTo(e.clientY, dx, dy); return; }
   if (!panning) {
     if (Math.hypot(dx, dy) < (comparing ? 14 : 6) || !canPan()) return;
@@ -734,7 +797,8 @@ frame.onpointermove = (e) => {
   grip = { x: e.clientX, y: e.clientY };
   panBy(dx / frame.offsetWidth, dy / frame.offsetHeight);
 };
-frame.onpointerup = frame.onpointercancel = frame.onlostpointercapture = () => {
+frame.onpointerup = frame.onpointercancel = frame.onlostpointercapture = (e) => {
+  if (slide) endSlide(e);
   if (swipe) endSwipe();
   grip = null; panning = false; frame.classList.remove('panning');
   endHold();
@@ -752,7 +816,13 @@ let cache = null; // 같은 설정이면 다시 만들지 않는다 (공유 창 
 async function exportPhoto() {
   const key = JSON.stringify([s, editRatio, still.pan, still.date.getTime()]);
   if (cache?.key === key && cache.still === still) return cache.file;
-  const photo = still, { width: w, height: h } = photo.canvas, crop = cropFor(w, h, editRatio, photo.pan);
+  const photo = still, { file } = await renderPhoto(photo, editRatio);
+  cache = { key, still: photo, file };
+  return file;
+}
+// 지금 설정으로 사진 파일을 만든다. 첫 await 전에 그리기를 끝내므로 그 뒤에 설정이 바뀌어도 괜찮다.
+async function renderPhoto(photo, ratio, small = 0, tail = '') {
+  const { width: w, height: h } = photo.canvas, crop = cropFor(w, h, ratio, photo.pan);
   const W = Math.round(w * crop[2]), H = Math.round(h * crop[3]);
   if (lab.lost) throw new Error('context lost');
   lab.upload(photo.canvas, w, h, true);
@@ -761,16 +831,26 @@ async function exportPhoto() {
   out.width = W; out.height = H;
   const ctx = out.getContext('2d');
   ctx.drawImage(lab.canvas, 0, 0);
-  if (s.stamp) drawStamp(ctx, W, H, photo.date);
+  if (stampOn()) drawStamp(ctx, W, H, photo.date);
   lab.canvas.width = lab.canvas.height = 1; // 큰 버퍼 반환
-  const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.94));
-  out.width = out.height = 1;
-  if (!blob) throw new Error('encode');
   const d = photo.date, z = (n) => String(n).padStart(2, '0');
-  const name = `layover_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${film().slug}.jpg`;
-  const file = new File([blob], name, { type: 'image/jpeg' });
-  cache = { key, still: photo, file };
-  return file;
+  const name = `layover_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${film().slug}${tail}.jpg`;
+  const jpeg = async (c, q) => {
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q));
+    c.width = c.height = 1;
+    if (!blob) throw new Error('encode');
+    return blob;
+  };
+  let thumb = null;
+  if (small) {
+    const t = document.createElement('canvas'), k = small / Math.min(W, H);
+    t.width = Math.round(W * k); t.height = Math.round(H * k);
+    const tc = t.getContext('2d');
+    tc.imageSmoothingQuality = 'high';
+    tc.drawImage(out, 0, 0, t.width, t.height);
+    thumb = await jpeg(t, 0.8);
+  }
+  return { file: new File([await jpeg(out, 0.94)], name, { type: 'image/jpeg' }), thumb };
 }
 
 const canShare = (() => {
@@ -778,6 +858,13 @@ const canShare = (() => {
 })();
 $('share').hidden = isIOS || !canShare; // iPhone은 저장 버튼이 곧 공유 창이다
 
+function download(file) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 async function output(viaShare) {
   const photo = still;
   if (!photo) return;
@@ -788,11 +875,7 @@ async function output(viaShare) {
       await navigator.share({ files: [file] });
       photo.saved = true;
     } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      download(file);
       photo.saved = true;
       toast('사진을 저장했어요');
     }
@@ -804,6 +887,317 @@ async function output(viaShare) {
 }
 $('save').onclick = () => output(isIOS && canShare);
 $('share').onclick = () => output(true);
+
+// ---------- 필름 한 롤 ----------
+// 필름을 하나 골라 넣으면 24장을 다 찍을 때까지 필터를 바꾸거나 사진을 볼 수 없다. 화면은 필름 카메라로 바뀐다.
+// on 찍는 중, done 현상함, film 넣은 필름, stamp 날짜를 넣을지, wound 다음 장으로 감았는지, saved 저장한 사진
+const kept = read('film.roll') || {};
+const R = { on: kept.on === true, done: kept.done === true, film: FILMS.some((f) => f.id === kept.film) ? kept.film : s.film, wound: kept.wound === true, stamp: kept.stamp === true, saved: Array.isArray(kept.saved) ? kept.saved : [] };
+let shots = [], developing = 0; // 모아 둔 사진의 열쇠, 넣는 중인 장수
+const rolling = () => R.on && !R.done;
+// 필름 카메라에서는 필름을 넣을 때 정한 대로 24장 모두 날짜를 넣거나 뺀다
+const stampOn = () => (mode === 'live' && rolling() ? R.stamp : s.stamp);
+const keepRoll = () => { write('film.roll', R); refreshRoll(); };
+const { open: openRollSheet, close: closeRollSheet } = makeSheet($('rollSheet'));
+
+// 숫자판: 톱니를 미는 만큼 다음 숫자가 돌아 올라온다. 0에서 감으면 1, 1번을 찍고 감으면 2.
+const [nowNum, nextNum] = $('counter').querySelectorAll('b span');
+let dial = -1;
+const STROKE = 85, WIND = STROKE * 2, TOOTH = 17; // 한 번에 감기는 거리, 한 장을 감는 거리, 톱니 한 칸(px)
+let wound = 0, stroke = 0, turned = 0, thumb = null;
+const drum = new Spring(0, (p) => { nowNum.parentNode.style.setProperty('--p', p); });
+function setDial(num) { dial = num; nowNum.textContent = num; nextNum.textContent = num + 1; drum.set(0); }
+function turnCounter(num) {
+  if (num === dial) return;
+  if (num === dial + 1 && rolling()) drum.to(1, { response: 0.25, rest: 0.004, done: () => setDial(num) }); // 밀던 자리에서 이어서 넘어간다
+  else setDial(num);
+}
+
+function refreshRoll() {
+  const on = rolling(), b = $('rollOn'), n = shots.length + developing;
+  const text = R.done ? '현상한 사진 보기' : on ? '필름 메뉴' : '필름 카메라';
+  b.querySelector('span').textContent = R.done ? '보기' : '';
+  b.classList.toggle('on', R.done);
+  b.setAttribute('aria-label', text); b.title = text;
+  document.body.classList.toggle('roll-done', R.done);
+  if (document.body.classList.contains('rolling') !== on) {
+    document.body.classList.toggle('rolling', on);
+    if (on) { setOptions(false); drawRoll($('loaded'), FILMS.find((f) => f.id === R.film)); } else lastFilm = ''; // 필터 줄을 다시 제자리로
+    refresh(); layout();
+  }
+  if (on && s.film !== R.film && mode === 'live') { switchFilm(s, R.film); changed(); }
+  $('loadedName').textContent = FILMS.find((f) => f.id === R.film).name;
+  turnCounter(n + (on && R.wound ? 1 : 0));
+  $('counter').setAttribute('aria-label', `${ROLL}장 중 ${n}장 찍음`);
+  const need = on && !R.wound && n < ROLL;
+  $('wind').classList.toggle('need', need);
+  $('wind').setAttribute('aria-label', need ? '필름 감기' : '필름을 감았어요');
+  showWind();
+  $('shutter').classList.toggle('locked', need);
+}
+roll.keys().then((keys) => {
+  shots = [...keys, ...shots];
+  if (!shots.length) R.done = false; // 브라우저가 저장 공간을 비운 경우
+  else if (shots.length >= ROLL) { R.done = true; R.on = false; }
+  refreshRoll();
+}).catch((e) => { console.warn('roll', e); R.on = false; refreshRoll(); });
+refreshRoll();
+document.fonts?.load(BOARD_FONT, 'A').then(() => drawRoll($('loaded'), FILMS.find((f) => f.id === R.film))).catch(() => {});
+
+// 필름 감기: 톱니를 왼쪽에서 오른쪽으로 두 번 민다. 한 번에 길게 밀어도 절반까지만 감기고, 거꾸로는 돌지 않는다.
+const wheel = $('wind');
+const showTurn = (x) => wheel.style.setProperty('--turn', `${x}px`);
+function showWind() {
+  $('windText').textContent = !$('wind').classList.contains('need') ? '찍을 수 있어요' : wound < STROKE ? '두 번 밀어 감기' : '한 번 더';
+}
+function windBy(d) {
+  d = Math.min(d, STROKE - stroke);
+  if (!rolling() || R.wound || d <= 0) return;
+  stroke += d;
+  const before = Math.floor(wound / TOOTH);
+  wound += d; turned += d; showTurn(turned);
+  drum.set(Math.min(1, wound / WIND));
+  if (wound >= WIND) { finishWind(); return; }
+  showWind();
+  if (Math.floor(wound / TOOTH) > before) navigator.vibrate?.(4);
+}
+function finishWind() { wound = 0; R.wound = true; navigator.vibrate?.(16); keepRoll(); }
+wheel.onpointerdown = (e) => { if (!e.isPrimary || e.button !== 0) return; wheel.setPointerCapture(e.pointerId); thumb = e.clientX; stroke = 0; };
+wheel.onpointermove = (e) => { if (thumb === null || !e.isPrimary) return; const d = e.clientX - thumb; thumb = e.clientX; windBy(d); };
+wheel.onpointerup = wheel.onpointercancel = () => { thumb = null; };
+wheel.onclick = (e) => { // 키보드와 화면 읽기 도구에서는 누르면 감긴다
+  if (R.wound) return;
+  if (e.detail === 0) finishWind(); else if (wound < 6) nudgeWind();
+};
+function nudgeWind() {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) wheel.animate([{ transform: 'none' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 320, easing: 'ease-in-out' });
+  toast('톱니를 오른쪽으로 두 번 밀어 감아 주세요');
+}
+
+async function shootRoll(photo) {
+  const ratio = s.ratio;
+  developing += 1; R.wound = false;
+  write('film.roll', R);
+  refreshRoll();
+  const left = ROLL - shots.length - developing;
+  subtitle('', left ? `${left}장 남았어요` : '다 찍었어요. 사진을 현상하고 있어요');
+  try {
+    const { file, thumb } = await renderPhoto(photo, ratio, 240, `_${String(ROLL - left).padStart(2, '0')}`);
+    const key = Math.max(photo.date.getTime(), (shots.at(-1) ?? 0) + 1); // 시계가 뒤로 가도 찍은 순서대로
+    await roll.add(key, file, thumb);
+    shots.push(key);
+  } catch (e) {
+    console.error(e);
+    R.wound = true; // 넣지 못한 장은 세지 않는다. 사진은 잃지 않게 바로 보여 준다
+    if (mode === 'live') openEdit(photo, ratio);
+    toast('롤에 넣지 못했어요. 이 사진은 여기서 저장해 주세요');
+  } finally { developing -= 1; refreshRoll(); if ($('rollSheet').open) renderRoll(); }
+  if (shots.length >= ROLL) develop();
+}
+function develop() {
+  R.done = true; R.on = false; R.saved = [];
+  keepRoll();
+  if (mode === 'live' && document.querySelector('dialog[open]') !== $('rollSheet')) openRollSheet();
+  if (mode === 'live') { cancelCountdown(); renderRoll(true); }
+}
+async function startRoll() {
+  try { await roll.clear(); } catch (e) { console.error(e); $('rollText').textContent = '이 브라우저에서는 사진을 모아 둘 수 없어요. 비공개 창이라면 일반 창에서 열어 주세요.'; return; }
+  shots = []; prepared = null; wound = 0;
+  Object.assign(R, { on: true, done: false, film: picked, stamp: $('rollStamp').getAttribute('aria-checked') === 'true', wound: false, saved: [] });
+  keepRoll(); closeRollSheet();
+  navigator.storage?.persist?.().catch(() => {});
+  toast('톱니를 두 번 밀어 감으면 찍을 수 있어요');
+}
+
+function rollButton(text, fn, { main = false, sure = '' } = {}) {
+  const b = document.createElement('button');
+  b.className = main ? 'solid' : 'tool';
+  b.textContent = text;
+  // 되돌릴 수 없는 일은 한 번 더 눌러야 한다
+  b.onclick = () => { if (sure && b.textContent !== sure) { b.textContent = sure; b.classList.add('sure'); return; } fn(); };
+  return b;
+}
+// 넣을 필름 고르기
+let picked = s.film;
+function renderPick() {
+  picked = film().retired ? 'none' : s.film;
+  $('rollPick').replaceChildren(...FILMS.filter((f) => !f.retired).map((f) => {
+    const b = document.createElement('button'), c = document.createElement('canvas'), ring = document.createElement('i'), name = document.createElement('span');
+    b.className = 'film'; c.width = TW; c.height = TH; name.textContent = f.name;
+    drawRoll(c, f); ring.append(c); b.append(ring, name);
+    b.setAttribute('aria-pressed', f.id === picked);
+    b.onclick = () => { picked = f.id; for (const x of $('rollPick').children) x.setAttribute('aria-pressed', x === b); };
+    return b;
+  }));
+}
+
+function renderRoll(fresh = false) {
+  const n = shots.length, turnOn = (on) => { R.on = on; keepRoll(); closeRollSheet(); };
+  let title = '필름 카메라', text, buttons, pick = false;
+  const early = () => rollButton('지금 현상하기', develop, { sure: `${n}장으로 끝내고 보기` });
+  if (R.done && !choosing) {
+    const rest = shots.filter((k) => !R.saved.includes(k)).length;
+    title = `${FILMS.find((f) => f.id === R.film).name} 필름 ${n}장`;
+    text = rest ? '사진을 길게 누르면 저장돼요. 저장하지 않은 사진은 이 앱 안에만 있어요.' : '모두 저장했어요. 새 필름을 넣으면 여기 있는 사진은 지워져요.';
+    const all = rollButton(!rest ? `${n}장 다시 저장` : rest < n ? `나머지 ${rest}장 저장` : `${n}장 모두 저장`, () => saveRoll(all), { main: true });
+    buttons = [all, rollButton('새 필름 넣기', () => { choosing = true; renderRoll(); }),
+      rollButton('필름 지우기', async () => {
+        await roll.clear().catch(console.error);
+        shots = []; prepared = null;
+        Object.assign(R, { on: false, done: false, saved: [] });
+        keepRoll(); closeRollSheet();
+      }, { sure: `${n}장 정말 지우기` })];
+  } else if (R.on) {
+    text = developing ? '방금 찍은 사진을 넣고 있어요.' : `${n}장 찍었고 ${ROLL - n}장 남았어요. 다 찍으면 사진이 열려요.`;
+    buttons = [rollButton('계속 찍기', () => closeRollSheet(), { main: true }), rollButton('잠시 나가기', () => turnOn(false)), ...(n && !developing ? [early()] : [])];
+  } else if (n && !R.done) {
+    text = `찍다 만 ${FILMS.find((f) => f.id === R.film).name} 필름이 있어요. ${n}장 찍었고 ${ROLL - n}장 남았어요.`;
+    buttons = [rollButton('이어서 찍기', () => turnOn(true), { main: true }), ...(developing ? [] : [early()])];
+  } else {
+    pick = true;
+    text = `필름을 하나 고르세요. ${ROLL}장을 다 찍을 때까지 필름을 바꾸거나 사진을 볼 수 없어요.`;
+    const rest = R.done && shots.some((k) => !R.saved.includes(k));
+    buttons = [rollButton('이 필름 넣기', startRoll, { main: true, sure: rest ? `저장 안 한 사진을 지우고 넣기` : '' }), ...(R.done ? [rollButton('돌아가기', () => { choosing = false; renderRoll(); })] : [])];
+  }
+  $('rollTitle').textContent = title;
+  $('rollText').textContent = text;
+  $('rollButtons').replaceChildren(...buttons);
+  if (pick && $('rollPick').hidden) $('rollStamp').setAttribute('aria-checked', s.stamp);
+  $('rollPick').hidden = $('rollStamp').hidden = !pick;
+  if (pick) renderPick(); else $('rollPick').replaceChildren();
+  $('rollStrip').hidden = pick || !R.done;
+  renderStrip(pick || !R.done ? [] : shots, fresh);
+}
+let choosing = false; // 현상한 사진이 있는데 새 필름을 고르는 중
+
+// 현상한 필름 띠. 화면 가까이 온 사진만 큰 원본으로 바꿔 메모리를 아낀다.
+let stripOf = '', sharp = null;
+function renderStrip(keys, fresh) {
+  if (stripOf === keys.join() && !fresh) { markStrip(); return; }
+  stripOf = keys.join();
+  sharp?.disconnect();
+  const box = $('rollStrip'), strip = box.firstElementChild;
+  for (const img of strip.querySelectorAll('img')) URL.revokeObjectURL(img.src);
+  const cells = new Map();
+  sharp = new IntersectionObserver((list) => { for (const e of list) cells.get(e.target)?.(e.isIntersecting); }, { root: box, rootMargin: '0px 60%' });
+  strip.replaceChildren(...keys.map((key, i) => {
+    const cell = document.createElement('div'), img = new Image();
+    cell.role = 'button'; cell.tabIndex = 0; cell.dataset.key = key;
+    cell.setAttribute('aria-label', `${i + 1}번째 사진 크게 보기`);
+    img.alt = ''; img.draggable = false; img.style.setProperty('--i', Math.min(i, 6));
+    if (fresh) img.classList.add('fresh'); // 처음 열 때 한 장씩 떠오른다
+    cell.append(img);
+    let near = null;
+    const show = async (big) => {
+      if (near === big) return;
+      near = big;
+      try {
+        const blob = big ? await roll.file(key) : await roll.thumb(key);
+        if (near !== big || !cell.isConnected) return;
+        const old = img.src;
+        img.src = URL.createObjectURL(blob);
+        if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+      } catch (e) { console.error(e); }
+    };
+    cells.set(cell, show);
+    // 길게 누르면 저장. iPhone은 사진을 길게 눌렀을 때 나오는 자체 메뉴로 사진첩에 저장한다.
+    let timer = 0, held = false, from = null;
+    const drop = () => { clearTimeout(timer); cell.classList.remove('held'); };
+    cell.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      held = false; from = [e.clientX, e.clientY];
+      if (isIOS) return;
+      cell.classList.add('held');
+      timer = setTimeout(async () => {
+        held = true; navigator.vibrate?.(16); drop();
+        try { download(await roll.file(key)); markSaved([key]); renderRoll(); $('rollText').textContent = `${i + 1}번째 사진을 저장했어요.`; } catch (err) { console.error(err); $('rollText').textContent = '저장하지 못했어요. 다시 시도해 주세요.'; }
+      }, 550);
+    };
+    cell.onpointermove = (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) drop(); };
+    cell.onpointerup = cell.onpointercancel = cell.onpointerleave = drop;
+    cell.onclick = () => { if (!held) showPhoto(i); held = false; };
+    cell.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPhoto(i); } };
+    if (!isIOS) cell.oncontextmenu = (e) => e.preventDefault();
+    sharp.observe(cell);
+    return cell;
+  }));
+  box.scrollLeft = 0;
+  markStrip();
+}
+const markStrip = () => { for (const c of $('rollStrip').firstElementChild.children) c.classList.toggle('kept', R.saved.includes(Number(c.dataset.key))); };
+$('rollStamp').onclick = () => $('rollStamp').setAttribute('aria-checked', $('rollStamp').getAttribute('aria-checked') !== 'true');
+$('rollOn').onclick = () => { cancelCountdown(); choosing = false; renderRoll(); openRollSheet(); };
+if (isIOS) document.body.classList.add('ios');
+
+// iPhone은 공유 창으로 한꺼번에, 다른 폰은 한 장씩 이어서 내려받는다.
+let group = ROLL, prepared = null;
+const markSaved = (keys) => { R.saved = [...new Set([...R.saved, ...keys])]; keepRoll(); };
+async function saveRoll(button) {
+  const rest = shots.filter((k) => !R.saved.includes(k)), todo = rest.length ? rest : shots;
+  const say = (t) => { $('rollText').textContent = t; };
+  button.disabled = true;
+  try {
+    if (isIOS && canShare) {
+      const keys = todo.slice(0, group), id = keys.join();
+      if (prepared?.id !== id) {
+        say('사진을 준비하고 있어요');
+        const files = [];
+        for (const k of keys) files.push(await roll.file(k));
+        prepared = { id, files };
+      }
+      await navigator.share({ files: prepared.files });
+      prepared = null;
+      if (!rest.length) R.saved = []; // 다시 저장할 때 나눠 보내는 경우 처음부터 센다
+      markSaved(keys);
+    } else {
+      for (const [i, k] of todo.entries()) {
+        say(`${todo.length}장 중 ${i + 1}장째 저장하고 있어요. 여러 파일을 받을지 물으면 허용을 눌러 주세요.`);
+        download(await roll.file(k));
+        await new Promise((r) => { setTimeout(r, 350); }); // 너무 빠르면 브라우저가 몇 장을 빠뜨린다
+        markSaved([k]);
+      }
+    }
+    renderRoll();
+  } catch (e) {
+    renderRoll();
+    if (e.name === 'AbortError') return; // 공유 창을 닫음
+    if (e.name === 'NotAllowedError') say('사진이 준비됐어요. 저장을 한 번 더 눌러 주세요.');
+    else if (isIOS && group > 8) { group = 8; prepared = null; say('한꺼번에 보내지 못했어요. 다시 누르면 8장씩 나눠 저장해요.'); }
+    else { console.error(e); say('저장하지 못했어요. 다시 시도해 주세요.'); }
+  } finally { button.disabled = false; }
+}
+
+// 한 장 크게 보기. 좌우로 밀거나 방향키로 넘긴다.
+let shown = 0, shownFile = null, shownUrl = '';
+async function showPhoto(i) {
+  if (i < 0 || i >= shots.length) return;
+  shown = i; shownFile = null;
+  $('photoSave').disabled = true;
+  $('photoTitle').textContent = `${i + 1} / ${shots.length}`;
+  if (!$('photo').open) { $('photoImg').removeAttribute('src'); $('photo').showModal(); }
+  try {
+    const file = await roll.file(shots[i]);
+    if (shown !== i || !$('photo').open) return;
+    URL.revokeObjectURL(shownUrl);
+    shownFile = file; $('photoImg').src = shownUrl = URL.createObjectURL(file);
+    $('photoSave').disabled = false;
+  } catch (e) { console.error(e); $('photoTitle').textContent = '사진을 열지 못했어요'; }
+}
+$('photoClose').onclick = () => $('photo').close();
+$('photo').onclose = () => { URL.revokeObjectURL(shownUrl); shownUrl = ''; shownFile = null; $('photoImg').removeAttribute('src'); renderRoll(); };
+$('photo').onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) showPhoto(shown + d); };
+let turn = 0;
+$('photoImg').onpointerdown = (e) => { if (e.isPrimary) { turn = e.clientX; $('photoImg').setPointerCapture(e.pointerId); } };
+$('photoImg').onpointerup = (e) => { const d = e.clientX - turn; if (e.isPrimary && Math.abs(d) > 40) showPhoto(shown + (d < 0 ? 1 : -1)); };
+$('photoSave').onclick = async () => {
+  if (!shownFile) return;
+  const key = shots[shown];
+  try {
+    if (isIOS && canShare) await navigator.share({ files: [shownFile] }); else download(shownFile);
+    markSaved([key]);
+    if (shots[shown] === key) $('photoTitle').textContent = '저장했어요';
+  } catch (e) { if (e.name !== 'AbortError') { console.error(e); $('photoTitle').textContent = '저장하지 못했어요'; } }
+};
 
 // ---------- 공통 ----------
 let toastTimer;

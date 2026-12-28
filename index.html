@@ -42,6 +42,7 @@
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></symbol>
   <symbol id="i-cross" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></symbol>
   <symbol id="i-diagonal" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 4l16 16M20 4L4 20"/></symbol>
+  <symbol id="i-roll" viewBox="0 0 24 24"><path d="M4 6h9v14H4zM6.5 6V3.5h4V6M13 9h7.5v8H13M16 9v2M19 9v2M16 15v2M19 15v2"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z"/></symbol>
@@ -63,6 +64,7 @@
 <header class="top">
   <h1 class="brand" translate="no" aria-label="layover"><svg aria-hidden="true"><use href="#i-mark"/></svg><span>layover</span></h1>
   <button id="torch" class="tool live-only" aria-pressed="false" aria-label="플래시" title="플래시" hidden><svg aria-hidden="true"><use href="#i-flash"/></svg></button>
+  <button id="rollOn" class="tool live-only" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-roll"/></svg><span></span></button>
   <button id="gridOn" class="tool live-only" aria-label="그리드 끔" title="그리드 끔"><svg aria-hidden="true"><use href="#i-grid"/></svg></button>
   <button id="timer" class="tool live-only" title="타이머"><svg aria-hidden="true"><use href="#i-clock"/></svg><span></span></button>
   <button id="share" class="tool edit-only" aria-label="공유" title="공유" hidden><svg aria-hidden="true"><use href="#i-share"/></svg></button>
@@ -70,12 +72,20 @@
 
 <div id="films" class="films" role="group" aria-label="필터 선택"></div>
 
+<!-- 필름 카메라 윗판: 넣은 필름과 찍은 장수 -->
+<div id="plate" class="plate">
+  <canvas id="loaded" width="200" height="176" aria-hidden="true"></canvas>
+  <p><b id="loadedName"></b>24장 필름</p>
+  <div id="counter" class="counter" role="img"><b><span></span><span></span></b><i>/ 24</i></div>
+</div>
+
 <main id="stage" class="stage">
   <div id="frame" class="frame" role="group" aria-label="사진. 비율에 맞춰 잘릴 때는 끌거나 방향키로 위치를 옮겨요">
     <canvas id="view" role="img" aria-label="필터를 적용한 화면"></canvas>
     <canvas id="stampView" aria-hidden="true"></canvas>
     <div id="before" class="before" hidden>원본</div>
     <div id="grid" class="grid" aria-hidden="true"></div>
+    <i id="edge" class="edge" aria-hidden="true" hidden></i>
     <div id="ev" class="ev" aria-hidden="true"><svg><use href="#i-sun"/></svg><i></i><b></b></div>
     <p id="caption" class="caption" aria-hidden="true"><i id="board" class="board"></i><b></b><span></span></p>
     <div id="shade" class="shade"></div>
@@ -115,6 +125,7 @@
   <button id="shutter" class="main-btn shutter live-only" aria-label="사진 찍기"></button>
   <button id="save" class="main-btn edit-only" aria-label="사진 저장" title="사진 저장"><svg aria-hidden="true"><use href="#i-download"/></svg></button>
   <button id="presetOpen" class="item" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-bookmark"/></svg><span id="presetName">프리셋</span></button>
+  <div class="winder"><button id="wind" class="wind"></button><span id="windText" aria-hidden="true"></span></div>
   <button id="flip" class="item live-only" aria-label="전면·후면 카메라 전환"><svg aria-hidden="true"><use href="#i-flip"/></svg><span>전환</span></button>
   <button id="compare" class="item edit-only" aria-label="누르는 동안 원본 보기"><svg aria-hidden="true"><use href="#i-eye"/></svg><span>원본</span></button>
 </nav>
@@ -128,6 +139,19 @@
     <p class="hint">같은 이름으로 저장하면 기존 프리셋이 바뀌어요.</p>
   </form>
   <ul id="presetList" class="preset-list"></ul>
+</dialog>
+
+<dialog id="rollSheet" class="sheet" tabindex="-1" aria-labelledby="rollTitle">
+  <div class="sheet-head"><h2 id="rollTitle">필름 한 롤</h2><button class="tool" aria-label="닫기"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <p id="rollText" class="roll-text" role="status"></p>
+  <div id="rollPick" class="films roll-pick" role="group" aria-label="필름 선택" hidden></div>
+  <button id="rollStamp" class="roll-stamp" role="switch" aria-checked="false" hidden><svg aria-hidden="true"><use href="#i-calendar"/></svg>사진에 날짜 넣기<i></i></button>
+  <div id="rollStrip" class="roll-strip" hidden><div></div></div>
+  <div id="rollButtons" class="roll-buttons"></div>
+</dialog>
+<dialog id="photo" class="photo" aria-labelledby="photoTitle">
+  <div><button id="photoClose" class="tool" aria-label="닫기"><svg aria-hidden="true"><use href="#i-close"/></svg></button><h2 id="photoTitle" aria-live="polite"></h2><button id="photoSave" class="tool" aria-label="이 사진 저장"><svg aria-hidden="true"><use href="#i-download"/></svg></button></div>
+  <img id="photoImg" alt="현상한 사진" draggable="false">
 </dialog>
 
 <div id="toast" class="toast" role="status" hidden><span></span><button hidden></button></div>

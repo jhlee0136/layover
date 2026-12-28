@@ -200,7 +200,7 @@ export class Renderer {
     this.luts.set(film.id, t);
   }
 
-  draw({ film, width, height, crop = [0, 0, 1, 1], mirror = false, wb = [1, 1, 1], strength = 1, ...rest }) {
+  draw({ film, width, height, crop = [0, 0, 1, 1], mirror = false, wb = [1, 1, 1], strength = 1, span, ...rest }) {
     if (this.lost) return;
     const { gl, u, canvas } = this;
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -214,6 +214,13 @@ export class Renderer {
     gl.uniform1f(u.uLod, Math.max(0, Math.log2((Math.max(this.srcSize[0] * crop[2], this.srcSize[1] * crop[3]) / 1800) * 14)));
     const values = { strength, ...rest, soft: (film.soft ?? 0) * strength };
     for (const k of FLOATS) gl.uniform1f(u[uniformName(k)], values[k] ?? 0);
+    // span: 가로로 이 구간(0..1)에만 그린다. 필터를 넘길 때 두 필터를 나란히 보여 준다.
+    if (span) {
+      const from = Math.round(span[0] * width);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(from, 0, Math.round(span[1] * width) - from, height);
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (span) gl.disable(gl.SCISSOR_TEST);
   }
 }

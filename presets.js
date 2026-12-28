@@ -87,8 +87,8 @@ export function cleanSettings(x) {
 
 export const sameSettings = (a, b) => Object.keys(DEFAULTS).every((k) => a[k] === b[k]);
 
-const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+export const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+export const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
 // 필터마다 자기 옵션을 기억한다. 비율·타이머·날짜 스탬프는 색감이 아니므로 어느 필터에서나 함께 쓴다.
 // ‘원본’은 손대지 않은 사진이라 기억하지 않는다. 고를 때마다 옵션과 스탬프를 끄고, 나올 때 스탬프를 되살린다.
@@ -101,11 +101,13 @@ function keepLook(s) {
   looks[s.film] = lookOf(s); looks.stamp = s.stamp;
   write('film.looks', looks);
 }
+/** 이 필터를 고르면 쓰게 될 옵션 */
+export const lookFor = (id) => (id !== 'none' && looks[id] ? lookOf(cleanSettings(looks[id])) : firstLook(id));
 export function switchFilm(s, id) {
   keepLook(s);
   if (id === 'none') Object.assign(s, PLAIN);
   else {
-    Object.assign(s, looks[id] ? lookOf(cleanSettings(looks[id])) : startOf(id));
+    Object.assign(s, lookFor(id));
     if (s.film === 'none') s.stamp = looks.stamp === true;
   }
   s.film = id;
