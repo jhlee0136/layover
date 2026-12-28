@@ -3,7 +3,7 @@ import { Renderer } from './renderer.js';
 import { drawStamp } from './stamp.js';
 import { drawRoll, BOARD_FONT } from './roll.js';
 import { onLanding, showLanding } from './landing.js';
-import { createLevel, hasLevel } from './level.js';
+import { createGrid } from './level.js';
 import { Spring, project, rubber } from './motion.js';
 import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, startOf, firstLook, sameLook, MOVIES } from './presets.js';
 
@@ -41,7 +41,7 @@ try {
   notice('이 브라우저에서는 필터를 쓸 수 없어요', '브라우저를 최신 버전으로 업데이트하거나\niPhone은 Safari, Android는 Chrome으로 열어 주세요.', false);
 }
 
-const level = createLevel($('level'), () => navigator.vibrate?.(8));
+const grid = createGrid($('grid'));
 const uploadStill = () => main.upload(still.canvas, still.canvas.width, still.canvas.height, true);
 const film = () => FILMS.find((f) => f.id === s.film);
 
@@ -66,7 +66,7 @@ function stopCamera() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   video.srcObject = null;
-  level.live(false);
+  grid.live(false);
   $('shutter').disabled = true;
 }
 
@@ -111,7 +111,7 @@ async function startCamera() {
     notice('');
     $('shutter').disabled = false;
     lastTime = -1; lastSize = ''; liveSince = performance.now();
-    level.live(mode === 'live');
+    grid.live(mode === 'live');
     if (mode === 'live') hintOnce('film.evHint', '화면을 위아래로 밀면 밝기가 바뀌어요');
   } catch (e) {
     if (token !== cameraToken) return;
@@ -407,12 +407,14 @@ $('ratio').onclick = () => {
 };
 $('stamp').onclick = () => { s.stamp = !s.stamp; changed(); };
 $('timer').onclick = () => { s.timer = TIMERS[(TIMERS.indexOf(s.timer) + 1) % TIMERS.length]; changed(); };
-$('levelOn').hidden = !hasLevel;
-$('levelOn').setAttribute('aria-pressed', level.on);
-$('levelOn').onclick = async () => {
-  const ok = await level.toggle();
-  $('levelOn').setAttribute('aria-pressed', level.on);
-  toast(!ok ? '동작 센서를 허용해야 수평계를 쓸 수 있어요' : level.on ? '수평계를 켰어요. 폰이 기울면 선이 나타나요' : '수평계를 껐어요');
+$('gridOn').setAttribute('aria-pressed', grid.on);
+$('gridOn').onclick = async () => {
+  const asked = grid.toggle(); // 누른 순간에 허용을 물어야 한다
+  $('gridOn').setAttribute('aria-pressed', grid.on);
+  const ok = await asked;
+  if (!grid.on) return;
+  if (!ok) toast('동작 센서를 허용하면 수평이 맞을 때 색이 변해요');
+  else if ('ontouchstart' in window) hintOnce('film.gridHint', '수평과 수직이 맞으면 선이 노랗게 변해요');
 };
 $('torch').onclick = () => setTorch($('torch').getAttribute('aria-pressed') !== 'true');
 $('flip').onclick = () => { cancelCountdown(); facing = facing === 'user' ? 'environment' : 'user'; startCamera(); };
@@ -619,7 +621,7 @@ function openEdit(photo, ratio) {
   editRatio = ratio;
   mode = 'edit';
   document.body.dataset.mode = 'edit';
-  level.live(false);
+  grid.live(false);
   endSwipe(0);
   showNotice();
   history.pushState({ edit: true }, '');
@@ -640,7 +642,7 @@ function closeEdit() {
   const photo = still, ratio = editRatio;
   mode = 'live';
   document.body.dataset.mode = 'live';
-  level.live(!!stream);
+  grid.live(!!stream);
   endHold();
   still = null; cache = null; lastSize = ''; lastTime = -1;
   showNotice();

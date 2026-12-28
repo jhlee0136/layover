@@ -76,22 +76,18 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .frame:focus-visible { outline: none; }
 .frame:focus-visible::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--brand); box-shadow: inset 0 0 0 1px #fff; pointer-events: none; }
 .panning { cursor: grabbing; }
-/* 위치를 옮기는 동안만 보이는 3분할선 */
-.grid { position: absolute; inset: 0; opacity: 0; transition: opacity .18s ease-out; pointer-events: none; background:
-  linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255, 255, 255, .7) 0 calc(33.33% + .5px), transparent 0 calc(66.67% - .5px), rgba(255, 255, 255, .7) 0 calc(66.67% + .5px), transparent 0),
-  linear-gradient(transparent calc(33.33% - .5px), rgba(255, 255, 255, .7) 0 calc(33.33% + .5px), transparent 0 calc(66.67% - .5px), rgba(255, 255, 255, .7) 0 calc(66.67% + .5px), transparent 0); }
-.panning .grid { opacity: 1; }
-/* 수평계: 양옆 눈금은 그대로, 가운데 선만 실제 수평을 따라 돈다 */
-.level, .ev { position: absolute; color: #fff; opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
-.level { top: 50%; left: 50%; width: 0; height: 0; }
-.level.on, .ev.on { opacity: 1; }
-.level i, .level::before, .level::after { content: ""; position: absolute; top: -.75px; height: 1.5px; background: currentColor; box-shadow: 0 0 3px rgba(0, 0, 0, .6); }
-.level i { left: -48px; width: 96px; }
-.level::before { left: -72px; width: 16px; }
-.level::after { left: 56px; width: 16px; }
-.level-ok { color: #ffd54a; }
+/* 3분할선. 촬영 화면에서는 켜 두었을 때, 편집 화면에서는 위치를 옮기는 동안만 보인다. */
+.grid { position: absolute; inset: 0; opacity: 0; transition: opacity .18s ease-out; pointer-events: none; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .45)); }
+.grid::before, .grid::after { --w: .5px; content: ""; position: absolute; inset: 0; color: rgba(255, 255, 255, .7); transition: color .15s ease-out;
+  background: linear-gradient(var(--to), transparent calc(33.33% - var(--w)), currentColor 0 calc(33.33% + var(--w)), transparent 0 calc(66.67% - var(--w)), currentColor 0 calc(66.67% + var(--w)), transparent 0); }
+.grid::before { --to: 90deg; }
+.grid::after { --to: 180deg; }
+/* 수평·수직이 맞은 선은 노랗고 조금 굵게 */
+.cols::before, .rows::after { --w: 1px; color: #ffd54a; }
+.grid.on, .panning .grid { opacity: 1; }
 /* 밀어서 밝기 조절하는 동안의 눈금 */
-.ev { --p: .5; top: 50%; right: 14px; display: grid; justify-items: center; gap: 8px; width: 40px; translate: 0 -50%; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
+.ev { --p: .5; position: absolute; top: 50%; right: 14px; display: grid; justify-items: center; gap: 8px; width: 40px; translate: 0 -50%; color: #fff; opacity: 0; transition: opacity .2s ease-out; pointer-events: none; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
+.ev.on { opacity: 1; }
 .ev svg { width: 20px; height: 20px; }
 .ev i { position: relative; width: 1.5px; height: 120px; background: rgba(255, 255, 255, .7); }
 .ev i::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--p) * 100%); width: 12px; height: 12px; border-radius: 50%; background: #fff; transform: translate(-50%, 50%); }
