@@ -2,7 +2,7 @@
 // 각 필름은 "화이트밸런스 → 색상별 보정(OKLCh) → 톤 커브 → 명부/암부 색조" 순서로 계산된다.
 // name은 색감에서 떠올린 도시 이름, slug는 저장 파일 이름에 쓴다.
 // code는 목록의 전광판에 적는 공항 코드(교토는 공항이 없어 가까운 간사이 KIX), color는 그 바탕색.
-// sign은 필터를 골랐을 때 전광판에 뜨는 이름(없으면 slug).
+// retired는 다른 필터와 겹쳐 목록에서 뺀 것. 저장된 프리셋이 같은 색으로 열리도록 남겨 두고, 쓰는 동안에만 목록에 보인다.
 // soft는 흐림의 세기(0..1). 잔결을 뭉개 해상도가 낮은 사진처럼 만든다. 필름 강도를 낮추면 함께 약해진다.
 // look은 그 필터를 처음 고를 때의 옵션(없으면 기본값).
 // id는 저장된 프리셋과 이어져 있으므로 바꾸지 않는다.
@@ -44,13 +44,22 @@ export const FILMS = [
     shadow: [-0.024, -0.002, 0.05], high: [0.008, 0.002, -0.004],
   },
   {
-    id: 'jeju', name: '샌프란시스코', slug: 'sanfrancisco', sign: 'SF', code: 'SFO', color: '#b3ab92', // 잠깐 제주였다. 저장된 설정이 이어지도록 id는 그대로다.
-    desc: '오래된 폰카처럼 흐릿하고 차분한 색', soft: 1,
+    id: 'jeju', name: '샌프란시스코', slug: 'sanfrancisco', code: 'SFO', color: '#b3ab92', // 잠깐 제주였다. 저장된 설정이 이어지도록 id는 그대로다.
+    desc: '오래된 폰카처럼 바랜 듯 차분한 색', soft: 0.25,
     look: { grain: 'medium', noise: 4 },
     wb: [1.021, 1.0, 0.944], sat: 0.77,
     hue: { red: [2, 1, 0], orange: [2, 0.92, 0.005], yellow: [2, 0.88, 0], green: [-6, 0.75, -0.01], cyan: [2, 0.8, 0], blue: [-4, 0.82, 0], magenta: [2, 0.85, 0] },
     curve: [[0, 0.055], [0.25, 0.22], [0.5, 0.46], [0.75, 0.7], [1, 0.915]],
     shadow: [0.0014, 0.0028, -0.0014], high: [0.0056, 0.0042, -0.0112],
+  },
+  {
+    id: 'seattle', name: '시애틀', slug: 'seattle', code: 'SEA', color: '#2f6470',
+    desc: '깊은 그림자, 청록 하늘과 주황빛',
+    look: { vignette: 10 },
+    wb: [1.025, 1.0, 0.95], sat: 0.92,
+    hue: { red: [3, 1.12, -0.01], orange: [-2, 1.08, 0], yellow: [-8, 0.88, -0.015], green: [-6, 0.62, -0.05], cyan: [4, 0.95, -0.09], blue: [-36, 0.88, -0.11], magenta: [6, 0.7, -0.02] },
+    curve: [[0, 0.022], [0.25, 0.125], [0.5, 0.35], [0.75, 0.635], [1, 0.93]],
+    shadow: [-0.014, 0.004, 0.008], high: [0.022, 0.003, -0.026],
   },
   {
     id: 'tokyo', name: '도쿄', slug: 'tokyo', code: 'HND', color: '#b5604d',
@@ -61,7 +70,7 @@ export const FILMS = [
     shadow: [-0.026, 0.012, 0.022], high: [0.026, 0.002, -0.016],
   },
   {
-    id: 'lisbon', name: '리스본', slug: 'lisbon', code: 'LIS', color: '#e2a94e',
+    id: 'lisbon', retired: true, name: '리스본', slug: 'lisbon', code: 'LIS', color: '#e2a94e',
     desc: '조금 더 따뜻하고 또렷한 인물용',
     wb: [1.05, 1.0, 0.91], sat: 1.0,
     hue: { red: [4, 0.96, 0], orange: [2, 1.0, 0.015], yellow: [-5, 0.96, 0], green: [-11, 0.78, 0], cyan: [2, 0.8, 0], blue: [-9, 0.82, 0], magenta: [4, 0.9, 0] },
@@ -69,7 +78,7 @@ export const FILMS = [
     shadow: [-0.002, 0.005, 0.004], high: [0.014, 0.005, -0.016],
   },
   {
-    id: 'kyoto', name: '교토', slug: 'kyoto', code: 'KIX', color: '#d897a6',
+    id: 'kyoto', retired: true, name: '교토', slug: 'kyoto', code: 'KIX', color: '#d897a6',
     desc: '선명한 색에 부드러운 피부톤',
     wb: [1.012, 0.998, 1.0], sat: 1.07,
     hue: { red: [0, 1.0, 0.01], orange: [-2, 0.93, 0.025], green: [2, 1.06, 0], cyan: [0, 1.06, 0], blue: [0, 1.08, -0.01], magenta: [0, 1.05, 0.005] },
@@ -77,7 +86,7 @@ export const FILMS = [
     shadow: [0.003, 0, 0.004], high: [0.004, 0, 0.001],
   },
   {
-    id: 'newyork', name: '뉴욕', slug: 'newyork', sign: 'NEW YORK', code: 'JFK', color: '#8c8571',
+    id: 'newyork', retired: true, name: '뉴욕', slug: 'newyork', code: 'JFK', color: '#8c8571',
     desc: '차분한 채도, 다큐멘터리 톤',
     wb: [1.01, 1.0, 0.97], sat: 0.8,
     hue: { red: [3, 0.92, -0.02], orange: [3, 0.92, -0.005], yellow: [-4, 0.88, -0.01], green: [-6, 0.78, -0.02], cyan: [-2, 0.85, -0.015], blue: [-10, 0.82, -0.02], magenta: [0, 0.8, -0.01] },
@@ -93,7 +102,7 @@ export const FILMS = [
     shadow: [-0.008, 0.008, 0.008], high: [0.003, 0.002, 0],
   },
   {
-    id: 'london', name: '런던', slug: 'london', code: 'LHR', color: '#6c808b',
+    id: 'london', retired: true, name: '런던', slug: 'london', code: 'LHR', color: '#6c808b',
     desc: '낮은 대비와 채도, 영화 톤',
     wb: [1.0, 1.0, 0.985], sat: 0.74,
     hue: { orange: [1, 1.04, 0], green: [4, 0.88, -0.01], blue: [-7, 0.9, -0.01] },
@@ -118,9 +127,9 @@ export const FILMS = [
 ];
 
 // 영화의 색 인상으로 만든 도시: 바탕 필름(base)에 처음 고를 때의 옵션(look)을 더한 것.
-const city = (base, x) => ({ ...FILMS.find((f) => f.id === base), base, ...x });
+const city = (base, x) => ({ ...FILMS.find((f) => f.id === base), base, retired: false, ...x });
 FILMS.splice(-1, 0, // 흑백은 맨 끝에 둔다
-  city('rio', { id: 'losangeles', name: '로스앤젤레스', slug: 'losangeles', sign: 'LA', code: 'LAX', color: '#8772b5', desc: '보랏빛이 도는 진한 색',
+  city('rio', { id: 'losangeles', name: '로스앤젤레스', slug: 'losangeles', code: 'LAX', color: '#8772b5', desc: '보랏빛이 도는 진한 색',
     look: { strength: 85, chrome: 'on', wbR: 2, wbB: 4, dr: '200', color: 1 } }),
   city('lisbon', { id: 'boston', name: '보스턴', slug: 'boston', code: 'BOS', color: '#c8b24a', desc: '노랗게 바랜 빈티지',
     look: { grain: 'medium', wbR: 1, wbB: -9, dr: '400', color: 1, vignette: 20 } }),

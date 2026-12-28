@@ -214,7 +214,7 @@ for (const f of FILMS) {
   b.onclick = () => {
     if (s.film === f.id) { setOptions(!optionsOpen); return; } // 고른 필터를 한 번 더 누르면 옵션
     switchFilm(s, f.id); changed();
-    subtitle('', `${f.name}, ${f.desc}`, signOf(f));
+    subtitle('', `${f.name}, ${f.desc}`, f.code);
   };
   chips.set(f.id, b);
   $('films').append(b);
@@ -249,7 +249,6 @@ function subtitle(title, text, sign = '') {
   flipBoard(sign);
   captionRun = el.animate([{ opacity: from }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], sign ? 2600 : 1900);
 }
-const signOf = (f) => (f.sign ?? f.slug).toUpperCase();
 
 // 글자판은 위아래 두 장. 윗장이 접혀 내려오며 다음 글자로 바뀐다.
 let boardRun = 0;
@@ -319,6 +318,7 @@ $('optClose').onclick = () => { setOptions(false); $('optOpen').focus({ preventS
 let lastFilm = '';
 function refresh() {
   for (const [id, b] of chips) b.setAttribute('aria-pressed', id === s.film);
+  for (const f of FILMS) if (f.retired) chips.get(f.id).hidden = f.id !== s.film;
   if (lastFilm !== s.film) {
     lastFilm = s.film;
     const b = chips.get(s.film), box = $('films');
@@ -460,7 +460,7 @@ function renderPresets() {
       usePreset(s, p.settings);
       if (mode === 'edit') editRatio = s.ratio;
       changed(); closeSheet();
-      subtitle('', label(p), signOf(film()));
+      subtitle('', label(p), film().code);
     };
     const del = document.createElement('button'); del.className = 'tool'; del.append(icon('trash')); del.title = '삭제';
     del.setAttribute('aria-label', `${label(p)} 프리셋 삭제`);
