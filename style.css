@@ -81,6 +81,21 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255, 255, 255, .7) 0 calc(33.33% + .5px), transparent 0 calc(66.67% - .5px), rgba(255, 255, 255, .7) 0 calc(66.67% + .5px), transparent 0),
   linear-gradient(transparent calc(33.33% - .5px), rgba(255, 255, 255, .7) 0 calc(33.33% + .5px), transparent 0 calc(66.67% - .5px), rgba(255, 255, 255, .7) 0 calc(66.67% + .5px), transparent 0); }
 .panning .grid { opacity: 1; }
+/* 수평계: 양옆 눈금은 그대로, 가운데 선만 실제 수평을 따라 돈다 */
+.level, .ev { position: absolute; color: #fff; opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
+.level { top: 50%; left: 50%; width: 0; height: 0; }
+.level.on, .ev.on { opacity: 1; }
+.level i, .level::before, .level::after { content: ""; position: absolute; top: -.75px; height: 1.5px; background: currentColor; box-shadow: 0 0 3px rgba(0, 0, 0, .6); }
+.level i { left: -48px; width: 96px; }
+.level::before { left: -72px; width: 16px; }
+.level::after { left: 56px; width: 16px; }
+.level-ok { color: #ffd54a; }
+/* 밀어서 밝기 조절하는 동안의 눈금 */
+.ev { --p: .5; top: 50%; right: 14px; display: grid; justify-items: center; gap: 8px; width: 40px; translate: 0 -50%; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
+.ev svg { width: 20px; height: 20px; }
+.ev i { position: relative; width: 1.5px; height: 120px; background: rgba(255, 255, 255, .7); }
+.ev i::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--p) * 100%); width: 12px; height: 12px; border-radius: 50%; background: #fff; transform: translate(-50%, 50%); }
+.ev b { font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .caption { position: absolute; left: 0; right: 0; bottom: 13%; margin: 0; padding: 0 16px; color: #fff; font-size: 1rem; font-weight: 400; line-height: 1.5; text-align: center; text-wrap: balance; word-break: keep-all; text-shadow: 0 0 14px rgba(0, 0, 0, .55), 0 1px 4px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; }
 .caption b { display: block; font-size: 1.375rem; font-weight: 400; letter-spacing: -.02em; line-height: 1.25; }
 .caption b:empty { display: none; }

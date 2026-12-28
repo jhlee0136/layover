@@ -3,6 +3,7 @@ import { Renderer } from './renderer.js';
 import { drawStamp } from './stamp.js';
 import { drawRoll, BOARD_FONT } from './roll.js';
 import { onLanding, showLanding } from './landing.js';
+import { createLevel, hasLevel } from './level.js';
 import { Spring, project, rubber } from './motion.js';
 import { CONTROLS, showValue, toLook, loadPresets, savePresets, loadSettings, saveSettings, cleanSettings, sameSettings, switchFilm, usePreset, startOf, firstLook, sameLook, MOVIES } from './presets.js';
 
@@ -40,6 +41,7 @@ try {
   notice('이 브라우저에서는 필터를 쓸 수 없어요', '브라우저를 최신 버전으로 업데이트하거나\niPhone은 Safari, Android는 Chrome으로 열어 주세요.', false);
 }
 
+const level = createLevel($('level'), () => navigator.vibrate?.(8));
 const uploadStill = () => main.upload(still.canvas, still.canvas.width, still.canvas.height, true);
 const film = () => FILMS.find((f) => f.id === s.film);
 
@@ -64,6 +66,7 @@ function stopCamera() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   video.srcObject = null;
+  level.live(false);
   $('shutter').disabled = true;
 }
 
@@ -108,6 +111,8 @@ async function startCamera() {
     notice('');
     $('shutter').disabled = false;
     lastTime = -1; lastSize = ''; liveSince = performance.now();
+    level.live(mode === 'live');
+    if (mode === 'live') hintOnce('film.evHint', '화면을 위아래로 밀면 밝기가 바뀌어요');
   } catch (e) {
     if (token !== cameraToken) return;
     console.warn('camera', e);
@@ -402,6 +407,13 @@ $('ratio').onclick = () => {
 };
 $('stamp').onclick = () => { s.stamp = !s.stamp; changed(); };
 $('timer').onclick = () => { s.timer = TIMERS[(TIMERS.indexOf(s.timer) + 1) % TIMERS.length]; changed(); };
+$('levelOn').hidden = !hasLevel;
+$('levelOn').setAttribute('aria-pressed', level.on);
+$('levelOn').onclick = async () => {
+  const ok = await level.toggle();
+  $('levelOn').setAttribute('aria-pressed', level.on);
+  toast(!ok ? '동작 센서를 허용해야 수평계를 쓸 수 있어요' : level.on ? '수평계를 켰어요. 폰이 기울면 선이 나타나요' : '수평계를 껐어요');
+};
 $('torch').onclick = () => setTorch($('torch').getAttribute('aria-pressed') !== 'true');
 $('flip').onclick = () => { cancelCountdown(); facing = facing === 'user' ? 'environment' : 'user'; startCamera(); };
 $('retry').onclick = () => { retries = 0; startCamera(); };
@@ -607,14 +619,20 @@ function openEdit(photo, ratio) {
   editRatio = ratio;
   mode = 'edit';
   document.body.dataset.mode = 'edit';
+  level.live(false);
+  endSwipe(0);
   showNotice();
   history.pushState({ edit: true }, '');
   uploadStill();
   refresh();
   layout();
   drawThumbs();
-  try { // 처음 한 번만 알려 준다
-    if (!localStorage.getItem('film.holdHint')) { localStorage.setItem('film.holdHint', '1'); toast('사진을 길게 누르면 원본이 보여요'); }
+  hintOnce('film.holdHint', '사진을 길게 누르면 원본이 보여요');
+}
+// 처음 한 번만 알려 준다
+function hintOnce(key, text) {
+  try {
+    if (!localStorage.getItem(key)) { localStorage.setItem(key, '1'); toast(text); }
   } catch { /* 저장소가 막힌 경우 안내 생략 */ }
 }
 
@@ -622,6 +640,7 @@ function closeEdit() {
   const photo = still, ratio = editRatio;
   mode = 'live';
   document.body.dataset.mode = 'live';
+  level.live(!!stream);
   endHold();
   still = null; cache = null; lastSize = ''; lastTime = -1;
   showNotice();
@@ -662,9 +681,37 @@ function panBy(dx, dy) { // 화면에서 사진이 움직인 비율(가로·세�
   layout.crop = cropFor(still.canvas.width, still.canvas.height, editRatio, still.pan);
   dirty = true;
 }
+// 촬영 화면을 위로 밀면 밝게, 아래로 밀면 어둡게. 옵션의 ‘밝기’와 같은 값이다.
+const EV = CONTROLS.exposure, EV_STEP = 12; // 한 단계(0.1)에 움직일 거리(px)
+let swipe = null, swipeTimer = 0;
+function showSwipe() {
+  $('ev').style.setProperty('--p', (s.exposure - EV.min) / (EV.max - EV.min));
+  $('ev').querySelector('b').textContent = EV.show(s.exposure);
+}
+function swipeTo(y, dx, dy) {
+  if (!swipe) {
+    if (Math.abs(dy) < (comparing ? 14 : 10) || Math.abs(dy) < Math.abs(dx)) return;
+    endHold();
+    captionRun?.cancel();
+    clearTimeout(swipeTimer);
+    swipe = { y, v: s.exposure };
+    showSwipe();
+    $('ev').classList.add('on');
+  }
+  const v = Math.max(EV.min, Math.min(EV.max, Math.round(swipe.v + (swipe.y - y) / EV_STEP)));
+  if (v === s.exposure) return;
+  if (v === EV.def) navigator.vibrate?.(6);
+  s.exposure = v; changed(); showSwipe();
+}
+function endSwipe(wait = 900) {
+  swipe = null;
+  clearTimeout(swipeTimer);
+  swipeTimer = setTimeout(() => $('ev').classList.remove('on'), wait);
+}
 frame.onpointermove = (e) => {
   if (!grip || !e.isPrimary) return;
   const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+  if (mode === 'live') { swipeTo(e.clientY, dx, dy); return; }
   if (!panning) {
     if (Math.hypot(dx, dy) < (comparing ? 14 : 6) || !canPan()) return;
     endHold();
@@ -675,6 +722,7 @@ frame.onpointermove = (e) => {
   panBy(dx / frame.offsetWidth, dy / frame.offsetHeight);
 };
 frame.onpointerup = frame.onpointercancel = frame.onlostpointercapture = () => {
+  if (swipe) endSwipe();
   grip = null; panning = false; frame.classList.remove('panning');
   endHold();
 };
