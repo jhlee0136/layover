@@ -407,13 +407,19 @@ $('ratio').onclick = () => {
 };
 $('stamp').onclick = () => { s.stamp = !s.stamp; changed(); };
 $('timer').onclick = () => { s.timer = TIMERS[(TIMERS.indexOf(s.timer) + 1) % TIMERS.length]; changed(); };
-$('gridOn').setAttribute('aria-pressed', grid.on);
+const GRIDS = { '': ['grid', '그리드 끔'], thirds: ['grid', '그리드 3분할'], cross: ['cross', '그리드 십자선'], diagonal: ['diagonal', '그리드 대각선'] };
+function showGrid() {
+  const [name, text] = GRIDS[grid.mode], b = $('gridOn');
+  b.classList.toggle('on', !!grid.mode);
+  b.setAttribute('aria-label', text); b.title = text;
+  b.querySelector('use').setAttribute('href', `#i-${name}`);
+}
+showGrid();
 $('gridOn').onclick = async () => {
-  const asked = grid.toggle(); // 누른 순간에 허용을 물어야 한다
-  $('gridOn').setAttribute('aria-pressed', grid.on);
-  const ok = await asked;
-  if (!grid.on) return;
-  if (!ok) toast('동작 센서를 허용하면 수평이 맞을 때 색이 변해요');
+  const asked = grid.next(); // 누른 순간에 허용을 물어야 한다
+  showGrid();
+  if (grid.mode !== 'thirds') return;
+  if (!await asked) toast('동작 센서를 허용하면 수평이 맞을 때 색이 변해요');
   else if ('ontouchstart' in window) hintOnce('film.gridHint', '수평과 수직이 맞으면 선이 노랗게 변해요');
 };
 $('torch').onclick = () => setTorch($('torch').getAttribute('aria-pressed') !== 'true');
@@ -556,15 +562,20 @@ function cancelCountdown() {
   $('shutter').classList.remove('counting');
 }
 
+// 멀리서도 보이게 화면 가득. 숫자가 바뀔 때마다 살짝 커졌다 자리 잡는다.
+function showCount(n) {
+  $('count').textContent = n;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('count').animate([{ transform: 'scale(1.12)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+}
 $('shutter').onclick = () => {
   if (countdown) { cancelCountdown(); return; }
   if (!s.timer) { capture(); return; }
   let left = s.timer;
-  $('count').textContent = left;
+  showCount(left);
   $('shutter').classList.add('counting');
   countdown = setInterval(() => {
     left -= 1;
-    if (left > 0) { $('count').textContent = left; return; }
+    if (left > 0) { showCount(left); return; }
     cancelCountdown();
     capture();
   }, 1000);

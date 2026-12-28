@@ -70,7 +70,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; }
 .stage video { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 .before { position: absolute; z-index: 1; top: 12px; left: 12px; padding: 4px 12px; border-radius: 999px; background: rgba(17, 17, 17, .75); color: #fff; pointer-events: none; }
-.frame { touch-action: none; position: relative; overflow: hidden; background: #000; }
+.frame { container-type: size; touch-action: none; position: relative; overflow: hidden; background: #000; }
 .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pannable { cursor: grab; }
 .frame:focus-visible { outline: none; }
@@ -82,8 +82,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   background: linear-gradient(var(--to), transparent calc(33.33% - var(--w)), currentColor 0 calc(33.33% + var(--w)), transparent 0 calc(66.67% - var(--w)), currentColor 0 calc(66.67% + var(--w)), transparent 0); }
 .grid::before { --to: 90deg; }
 .grid::after { --to: 180deg; }
+/* 십자선: 정중앙 */
+.cross::before, .cross::after { background: linear-gradient(var(--to), transparent calc(50% - var(--w)), currentColor 0 calc(50% + var(--w)), transparent 0); }
+/* 대각선: 모서리에서 모서리로 */
+.diagonal::before { --to: to top right; }
+.diagonal::after { --to: to bottom right; }
+.diagonal::before, .diagonal::after { background: linear-gradient(var(--to), transparent calc(50% - var(--w) - .5px), currentColor calc(50% - var(--w)) calc(50% + var(--w)), transparent calc(50% + var(--w) + .5px)); }
 /* 수평·수직이 맞은 선은 노랗고 조금 굵게 */
-.cols::before, .rows::after { --w: 1px; color: #ffd54a; }
+.cols::before, .rows::after, .diagonal.rows::before, .diagonal.cols::after { --w: 1px; color: #ffd54a; }
 .grid.on, .panning .grid { opacity: 1; }
 /* 밀어서 밝기 조절하는 동안의 눈금 */
 .ev { --p: .5; position: absolute; top: 50%; right: 14px; display: grid; justify-items: center; gap: 8px; width: 40px; translate: 0 -50%; color: #fff; opacity: 0; transition: opacity .2s ease-out; pointer-events: none; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
@@ -106,7 +112,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 .shade.snap { animation: snap .22s ease-out; }
 @keyframes snap { from { opacity: 1; } }
-.count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 7rem; color: #fff; font-weight: 200; font-variant-numeric: tabular-nums; text-shadow: 0 2px 24px #0009; pointer-events: none; }
+.count { position: absolute; inset: 0; display: grid; place-items: center; font-size: min(72cqw, 80cqh); line-height: 1; letter-spacing: -.04em; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 2px 24px #0009; pointer-events: none; }
 .notice { position: absolute; width: 100%; max-width: 360px; padding: 24px 16px; text-align: center; }
 .notice h2 { margin: 0 0 8px; font-weight: 500; font-size: 1.125rem; }
 .notice p { margin: 0 0 20px; font-size: 0.8125rem; letter-spacing: -.02em; line-height: 1.55; color: var(--text-2); white-space: pre-line; word-break: keep-all; text-wrap: balance; }

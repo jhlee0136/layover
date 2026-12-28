@@ -1,12 +1,13 @@
-// 그리드: 촬영 화면의 3분할선. 좌우 수평이 맞으면 가로선이, 앞뒤로도 똑바로 서면 세로선까지 색이 변한다.
+// 그리드: 촬영 화면의 구도 안내선(3분할, 십자선, 대각선). 좌우 수평이 맞으면 가로선이, 앞뒤로도 똑바로 서면 세로선까지 색이 변한다. 대각선은 좌우 수평만 본다.
 const KEY = 'film.grid';
+const MODES = ['', 'thirds', 'cross', 'diagonal']; // 저장은 순서 번호로 한다
 const ROLL = [1, 1.6], PITCH = [2, 3]; // 이 안에 들면 맞은 것(도), 이만큼 벗어나야 풀린다. 경계에서 깜빡이지 않게 한다.
 const Sensor = window.DeviceOrientationEvent;
 const mustAsk = typeof Sensor?.requestPermission === 'function'; // iPhone은 눌렀을 때만 허용을 물을 수 있다
 
 export function createGrid(el) {
-  let on = false, live = false, listening = false, up = null, rollOk = false, pitchOk = false;
-  try { on = localStorage.getItem(KEY) === '1'; } catch { /* 저장소가 막힌 경우 꺼진 채 시작 */ }
+  let mode = 0, live = false, listening = false, up = null, rollOk = false, pitchOk = false;
+  try { mode = Number(localStorage.getItem(KEY)); if (!MODES[mode]) mode = 0; } catch { /* 저장소가 막힌 경우 꺼진 채 시작 */ }
 
   const paint = (rows, cols) => { el.classList.toggle('rows', rows); el.classList.toggle('cols', cols); };
   const within = (was, value, [enter, leave]) => Math.abs(value) < (was ? leave : enter);
@@ -33,8 +34,9 @@ export function createGrid(el) {
   };
   // 촬영 화면에서 그리드를 켰을 때만 센서를 듣는다.
   const sync = () => {
-    const want = on && live;
+    const want = mode > 0 && live;
     el.classList.toggle('on', want);
+    for (const m of MODES.slice(1)) el.classList.toggle(m, want && MODES[mode] === m); // 편집 화면은 늘 3분할
     if (want === listening) return;
     listening = want;
     up = null; rollOk = pitchOk = false;
@@ -49,16 +51,17 @@ export function createGrid(el) {
     return ok;
   };
   // 켜 둔 iPhone은 앱을 새로 열 때마다 첫 터치에서 허용을 이어받는다.
-  if (on && mustAsk) window.addEventListener('click', () => { if (on) ask(); }, { once: true, capture: true });
+  if (mode && mustAsk) window.addEventListener('click', () => { if (mode) ask(); }, { once: true, capture: true });
 
   return {
-    get on() { return on; },
+    /** '' 꺼짐, 'thirds', 'cross', 'diagonal' */
+    get mode() { return MODES[mode]; },
     live(v) { live = v; sync(); },
-    /** 켜고 끈다. 그리드는 켰지만 센서를 허용하지 않아 색이 변하지 않으면 false. */
-    async toggle() {
-      on = !on; sync();
-      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* 저장소가 막힌 경우 이번만 */ }
-      return !on || ask();
+    /** 다음 안내선으로, 마지막 다음은 끈다. 그리드는 켰지만 센서를 허용하지 않아 색이 변하지 않으면 false. */
+    async next() {
+      mode = (mode + 1) % MODES.length; sync();
+      try { localStorage.setItem(KEY, mode); } catch { /* 저장소가 막힌 경우 이번만 */ }
+      return mode !== 1 || ask(); // 막 켰을 때만 묻는다
     },
   };
 }
