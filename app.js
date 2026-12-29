@@ -17,6 +17,7 @@ const MAX_PHOTO = 4096;
 const RATIOS = { '3:4': 4 / 3, '1:1': 1, '9:16': 16 / 9 };
 const TIMERS = [0, 3, 10];
 
+const VERSION = 'v28'; // sw.js의 CACHE와 함께 올린다
 const s = loadSettings();
 let presets = loadPresets();
 let tab = 'grain';
@@ -63,8 +64,11 @@ function showNotice() {
   frame.hidden = show;
 }
 
+// 허용을 묻는 중인 요청. 그사이 또 켜라고 하면 새로 묻지 않고 이 답을 함께 쓴다(허용 창이 두 번 뜨지 않게).
+let asking = null;
 function stopCamera() {
   cameraToken++;
+  if (asking) asking.wanted = false;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   video.srcObject = null;
@@ -83,18 +87,31 @@ function retryLater(token) {
 async function startCamera() {
   if (onLanding()) return; // 첫 화면을 넘긴 뒤에 카메라 허용을 묻는다
   if (!main) return;
+  if (asking?.facing === facing) {
+    const same = asking;
+    same.wanted = true;
+    // 허용했는데도 답이 없으면 그 요청은 버리고 새로 켠다
+    setTimeout(() => { if (asking === same && same.wanted && cameraPermission?.state === 'granted') { asking = null; startCamera(); } }, 4000);
+    return;
+  }
   stopCamera();
-  const token = cameraToken;
+  let token = cameraToken;
   if (!navigator.mediaDevices?.getUserMedia) {
     notice('카메라를 사용할 수 없어요', 'https:// 주소로 열어야 카메라가 켜져요.\n사진 불러오기는 지금도 쓸 수 있어요.', false);
     return;
   }
   if (cameraPermission?.state === 'prompt') notice('카메라를 허용해 주세요', '허용하면 필터가 적용된 화면이 바로 보여요.', false);
+  const ask = asking = { facing, wanted: false };
+  const answered = () => {
+    if (asking === ask) asking = null;
+    if (ask.wanted) { ask.wanted = false; token = cameraToken; }
+  };
   try {
     const st = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { facingMode: { ideal: facing }, width: { ideal: 3264 }, height: { ideal: 2448 }, frameRate: { ideal: 30 } },
     });
+    answered();
     if (token !== cameraToken) { st.getTracks().forEach((t) => t.stop()); return; }
     stream = st;
     video.srcObject = st;
@@ -116,6 +133,7 @@ async function startCamera() {
     grid.live(mode === 'live');
     if (mode === 'live' && !rolling()) hintOnce('film.swipeHint', '좌우로 밀면 필터가, 위아래로 밀면 밝기가 바뀌어요');
   } catch (e) {
+    answered();
     if (token !== cameraToken) return;
     console.warn('camera', e);
     if (e.name === 'NotAllowedError') notice('카메라 권한이 필요해요', '브라우저 설정에서 이 사이트의 카메라를 허용하면\n필터가 적용된 화면이 바로 켜져요.');
@@ -435,7 +453,7 @@ $('gridOn').onclick = async () => {
 };
 $('torch').onclick = () => setTorch($('torch').getAttribute('aria-pressed') !== 'true');
 $('flip').onclick = () => { cancelCountdown(); facing = facing === 'user' ? 'environment' : 'user'; startCamera(); };
-$('retry').onclick = () => { retries = 0; startCamera(); };
+$('retry').onclick = () => { retries = 0; asking = null; startCamera(); };
 
 // 마우스로 잡고 끌어 넘기기. 손가락은 브라우저의 기본 스크롤이 더 자연스러워 그대로 둔다.
 for (const box of [$('films'), $('tabs')]) {
@@ -628,26 +646,56 @@ async function takenAt(file) {
 
 // 파일 칸을 버튼 위에 투명하게 덮으면 크롬이 가장자리 탭을 옆 버튼으로 넘긴다. 진짜 버튼이 대신 연다.
 // 아이폰에서 취소했거나 앱을 오간 뒤 반응이 없어진 파일 칸을 다시 쓰지 않도록 누를 때마다 새것으로 바꾼다.
+// 고르는 중이라는 표시를 남겨, 창이 안 열렸거나 그사이 앱이 다시 열린 경우를 알아채고 말해 준다.
+const PICKING = 'film.picking';
+let picking = false, resting = false;
+function setPicking(on) {
+  picking = on;
+  try { if (on) localStorage.setItem(PICKING, Date.now()); else localStorage.removeItem(PICKING); } catch { /* 표시만 못 남긴다 */ }
+}
 $('pickFile').onclick = () => {
+  // 고르는 창이 떠 있으면 버튼을 누를 수 없다. 답 없이 또 눌렸다면 창이 안 열린 것이다.
+  // 켜져 있는 카메라가 창을 막았을 수 있어 잠깐 끄고 다시 열어 본다.
+  if (picking) {
+    // iOS는 홈 화면 앱에서 메뉴형 창을 못 띄울 때가 있다(WebKit 235891, 238318). 사파리에서는 열린다.
+    toast(isIOS && installed ? `사진 창이 안 열리면 앱을 완전히 껐다 켜거나 사파리에서 열어 주세요 (${VERSION})` : `사진 창이 안 열리면 앱을 새로 열어 주세요 (${VERSION})`, '새로 열기', () => { setPicking(false); location.reload(); });
+    if (stream) { resting = true; stopCamera(); setTimeout(wakeCamera, 4000); }
+  }
   const fresh = $('file').cloneNode();
-  fresh.onchange = openFile;
+  fresh.value = ''; // 복제하면 먼저 고른 사진까지 따라와 같은 사진을 다시 고를 수 없다
+  fresh.addEventListener('change', openFile);
+  fresh.addEventListener('cancel', () => { setPicking(false); $('toast').hidden = true; wakeCamera(); });
   $('file').replaceWith(fresh);
+  setPicking(true);
   fresh.click();
 };
-$('file').onchange = openFile;
+$('file').addEventListener('change', openFile);
+const wakeCamera = () => { if (resting && !stream && mode === 'live' && !document.hidden) { retries = 0; startCamera(); } resting = false; };
+// 사진을 고르는 사이 아이폰이 메모리를 비우며 앱을 다시 연 경우
+function pickLost() {
+  let at = 0;
+  try { at = Number(localStorage.getItem(PICKING)); } catch { /* 표시가 없다 */ }
+  setPicking(false);
+  if (at && Date.now() - at < 180000) toast('사진을 고르는 사이 앱이 다시 열렸어요. 한 번 더 불러와 주세요');
+}
 async function openFile(e) {
+  setPicking(false);
+  $('toast').hidden = true;
   const file = e.target.files[0];
-  e.target.value = '';
-  if (!file || !main) return;
+  if (!file) { toast(`고른 사진을 받지 못했어요. 다시 골라 주세요 (${VERSION})`); return; }
+  if (!main) { toast('이 브라우저에서는 필터를 쓸 수 없어요'); return; }
   cancelCountdown();
   const url = URL.createObjectURL(file), img = new Image();
   const slow = setTimeout(() => toast('사진을 불러오고 있어요'), 400);
   try {
-    img.src = url;
-    await img.decode();
-    openEdit({ canvas: toCanvas(img, img.naturalWidth, img.naturalHeight), mirror: false, date: await takenAt(file), saved: false, imported: true }, 'full');
-  } catch {
-    toast('이 사진 형식은 열 수 없어요. JPG나 PNG로 시도해 주세요');
+    // decode()는 아이폰에서 큰 사진을 거절할 때가 있어 load를 기다린다
+    await new Promise((done, fail) => { img.onload = done; img.onerror = fail; img.src = url; });
+    const canvas = toCanvas(img, img.naturalWidth, img.naturalHeight);
+    const date = await takenAt(file).catch(() => new Date(file.lastModified));
+    openEdit({ canvas, mirror: false, date, saved: false, imported: true }, 'full');
+  } catch (err) {
+    console.warn('open', err);
+    toast(`이 사진을 열지 못했어요. 다른 사진이나 JPG로 시도해 주세요 (${VERSION})`);
   } finally { clearTimeout(slow); URL.revokeObjectURL(url); }
 }
 
@@ -1223,7 +1271,12 @@ function toast(text, action, fn) {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelCountdown(); stopCamera(); } else if (mode === 'live') { retries = 0; startCamera(); }
+  if (document.hidden) { cancelCountdown(); stopCamera(); } else {
+    if (mode === 'live') { retries = 0; startCamera(); }
+    // 홈 화면 앱은 며칠씩 켜져 있기도 해서, 돌아올 때마다 새 버전을 찾는다
+    offerUpdate();
+    navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+  }
 });
 // 잠깐 사라졌던 카메라가 다시 잡히면 바로 켠다.
 navigator.mediaDevices?.addEventListener?.('devicechange', () => {
@@ -1243,13 +1296,17 @@ requestAnimationFrame(tick);
     cameraPermission.onchange = () => {
       if (cameraPermission.state !== 'granted' || stream) return;
       notice('');
-      if (mode === 'live') startCamera(); // 편집 중이면 돌아올 때 켜진다
+      if (mode === 'live' && !document.hidden) startCamera(); // 편집 중이면 돌아올 때 켜진다
     };
   } catch { /* 권한 조회를 지원하지 않는 브라우저 */ }
   startCamera();
 })();
-let updated = false; // 첫 화면을 보는 동안 새 버전이 준비됐는지
-if (onLanding()) showLanding(() => { if (updated) location.reload(); else startCamera(); });
+let updated = false; // 새 버전이 준비됐는지
+function offerUpdate() {
+  if (updated && !onLanding() && mode === 'live' && $('toast').hidden) toast('새 버전이 준비됐어요', '새로고침', () => location.reload());
+}
+if (onLanding()) showLanding(() => { if (updated) location.reload(); else { startCamera(); pickLost(); } });
+else pickLost();
 // ---------- 홈 화면 추가 안내 ----------
 // 이미 설치해 연 경우와 한 번 닫은 뒤에는 보여 주지 않는다.
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -1286,8 +1343,8 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   } else {
     // 새 버전을 받으면 알려 주고, 누를 때만 다시 연다.
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (onLanding()) updated = true;
-      else if (mode === 'live' && $('toast').hidden) toast('새 버전이 준비됐어요', '새로고침', () => location.reload());
+      updated = true;
+      offerUpdate();
     }, { once: true });
   }
   navigator.serviceWorker.register('sw.js').catch(console.warn);
