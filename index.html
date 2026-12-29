@@ -118,8 +118,9 @@
   </div>
 </section>
 
+<input id="file" class="live-only" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
 <nav class="bar" aria-label="촬영 메뉴">
-  <label class="item live-only"><svg aria-hidden="true"><use href="#i-image"/></svg><span>불러오기</span><input id="file" type="file" accept="image/*" aria-label="사진 불러오기"></label>
+  <button id="pickFile" class="item live-only" aria-label="사진 불러오기"><svg aria-hidden="true"><use href="#i-image"/></svg><span>불러오기</span></button>
   <button id="back" class="item edit-only"><svg aria-hidden="true"><use href="#i-back"/></svg><span>다시 찍기</span></button>
   <button id="optOpen" class="item" aria-expanded="false" aria-controls="options"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>옵션</span></button>
   <button id="shutter" class="main-btn shutter live-only" aria-label="사진 찍기"></button>

@@ -626,20 +626,30 @@ async function takenAt(file) {
   return new Date(times.length ? Math.min(...times) : file.lastModified);
 }
 
-$('file').onchange = async (e) => {
+// 파일 칸을 버튼 위에 투명하게 덮으면 크롬이 가장자리 탭을 옆 버튼으로 넘긴다. 진짜 버튼이 대신 연다.
+// 아이폰에서 취소했거나 앱을 오간 뒤 반응이 없어진 파일 칸을 다시 쓰지 않도록 누를 때마다 새것으로 바꾼다.
+$('pickFile').onclick = () => {
+  const fresh = $('file').cloneNode();
+  fresh.onchange = openFile;
+  $('file').replaceWith(fresh);
+  fresh.click();
+};
+$('file').onchange = openFile;
+async function openFile(e) {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file || !main) return;
   cancelCountdown();
   const url = URL.createObjectURL(file), img = new Image();
+  const slow = setTimeout(() => toast('사진을 불러오고 있어요'), 400);
   try {
     img.src = url;
     await img.decode();
     openEdit({ canvas: toCanvas(img, img.naturalWidth, img.naturalHeight), mirror: false, date: await takenAt(file), saved: false, imported: true }, 'full');
   } catch {
     toast('이 사진 형식은 열 수 없어요. JPG나 PNG로 시도해 주세요');
-  } finally { URL.revokeObjectURL(url); }
-};
+  } finally { clearTimeout(slow); URL.revokeObjectURL(url); }
+}
 
 // ---------- 편집·저장 ----------
 function openEdit(photo, ratio) {

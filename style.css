@@ -164,8 +164,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--b
 .item[aria-expanded="true"] svg, .item.on svg { fill: currentColor; }
 .item svg { transition: transform .1s ease-out; }
 .item:active svg { transform: scale(.88); }
-.item input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.item input::file-selector-button { cursor: pointer; }
+#file { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .item:focus-within { outline: 2px solid var(--brand); outline-offset: -2px; }
 .item:focus:not(:focus-visible) { outline: none; }
 .main-btn { display: grid; place-items: center; justify-self: center; width: 60px; height: 60px; padding: 0; border-radius: 50%; background: var(--text); color: var(--bg); transition: transform .1s ease-out; }
@@ -241,7 +240,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--b
   --metal: linear-gradient(#e4e2dd, #c9c6c0 55%, #b4b1aa);
   background: #191918 radial-gradient(circle at 1.5px 1.5px, #2c2c2a 1px, transparent 1.4px) 0 0 / 5px 5px;
 }
-.rolling[data-mode="live"] :is(.films:not(.roll-pick), .options, .bar .item:not(#flip), .install) { display: none !important; }
+.rolling[data-mode="live"] :is(.films:not(.roll-pick), .options, #file, .bar .item:not(#flip), .install) { display: none !important; }
 .rolling[data-mode="live"] :is(.top, .plate) { --text: #1c1c1a; --text-2: #55534e; --brand-strong: #1e47a8; max-width: none; color: var(--text); }
 .rolling[data-mode="live"] .top { background: #e4e2dd; }
 .rolling[data-mode="live"] .plate { display: flex; align-items: center; gap: 12px; width: 100%; padding: 4px var(--gut) 12px; background: var(--metal); box-shadow: 0 1px 0 #f4f2ee inset, 0 2px 5px rgba(0, 0, 0, .6); }
