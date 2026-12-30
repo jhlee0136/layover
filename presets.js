@@ -126,7 +126,7 @@ export function loadSettings() {
   const s = cleanSettings(read('film.settings')), saved = read('film.looks');
   if (saved && typeof saved === 'object') looks = saved;
   // 샌프란시스코의 예전 처음 옵션을 손대지 않고 쓰던 폰은 새 옵션으로 바꾼다.
-  for (const old of [{ sharp: -1 }, { grain: 'medium', noise: 4 }]) {
+  for (const old of [{ sharp: -1 }, { grain: 'medium', noise: 4 }, { grain: 'medium', noise: -3, clarity: -2 }]) {
     const oldJeju = { ...DEFAULTS, ...old };
     if (looks.jeju && sameLook(cleanSettings(looks.jeju), oldJeju)) delete looks.jeju;
     if (s.film === 'jeju' && sameLook(s, oldJeju)) Object.assign(s, startOf('jeju'));

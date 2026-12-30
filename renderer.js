@@ -16,7 +16,7 @@ uniform sampler2D uSrc;
 uniform sampler3D uLut;
 uniform vec4 uCrop;      // x, y, w, h (0..1)
 uniform float uMirror, uStrength, uGrain, uVignette, uExposure, uSeed;
-uniform float uDr, uColor, uSharp, uNoise, uClarity, uChrome, uSoft, uLod;
+uniform float uDr, uColor, uSharp, uNoise, uClarity, uChrome, uSoft, uFine, uLod;
 uniform vec3 uWb;
 uniform vec2 uSize;
 in vec2 p;
@@ -124,12 +124,13 @@ void main() {
     vec2 g = p * uSize * min(1100.0 / max(uSize.x, uSize.y), 1.0) + uSeed * vec2(37.0, 17.0);
     float l = dot(c, Y);
     float amt = uGrain * 0.3 * (0.35 + 0.65 * sqrt(clamp(4.0 * l * (1.0 - l), 0.0, 1.0)));
+    amt *= 1.0 - uFine * smoothstep(0.3, 0.75, l); // 밝은 곳은 입자를 곱게
     c += (noise(g) * 0.7 + noise(g * 2.03 + 11.0) * 0.5) * amt;
   }
   color = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
-const FLOATS = ['strength', 'grain', 'vignette', 'exposure', 'dr', 'color', 'sharp', 'noise', 'clarity', 'chrome', 'soft', 'seed'];
+const FLOATS = ['strength', 'grain', 'vignette', 'exposure', 'dr', 'color', 'sharp', 'noise', 'clarity', 'chrome', 'soft', 'fine', 'seed'];
 const uniformName = (k) => `u${k[0].toUpperCase()}${k.slice(1)}`;
 
 export class Renderer {
@@ -212,7 +213,7 @@ export class Renderer {
     gl.uniform3f(u.uWb, ...wb);
     // 선명도 표본 간격(1/1800 x 14)과 비슷한 크기의 밉맵 단계
     gl.uniform1f(u.uLod, Math.max(0, Math.log2((Math.max(this.srcSize[0] * crop[2], this.srcSize[1] * crop[3]) / 1800) * 14)));
-    const values = { strength, ...rest, soft: (film.soft ?? 0) * strength };
+    const values = { strength, ...rest, soft: (film.soft ?? 0) * strength, fine: film.fine ?? 0 };
     for (const k of FLOATS) gl.uniform1f(u[uniformName(k)], values[k] ?? 0);
     // span: 가로로 이 구간(0..1)에만 그린다. 필터를 넘길 때 두 필터를 나란히 보여 준다.
     if (span) {

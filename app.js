@@ -17,7 +17,7 @@ const MAX_PHOTO = 4096;
 const RATIOS = { '3:4': 4 / 3, '1:1': 1, '9:16': 16 / 9 };
 const TIMERS = [0, 3, 10];
 
-const VERSION = 'v29'; // sw.js의 CACHE와 함께 올린다
+const VERSION = 'v30'; // sw.js의 CACHE와 함께 올린다
 const s = loadSettings();
 let presets = loadPresets();
 let tab = 'grain';
